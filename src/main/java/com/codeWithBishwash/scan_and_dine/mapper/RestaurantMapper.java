@@ -1,0 +1,20 @@
+package com.codeWithBishwash.scan_and_dine.mapper;
+
+
+import com.codeWithBishwash.scan_and_dine.dto.RegisterRestaurantRequestDto;
+import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
+import com.codeWithBishwash.scan_and_dine.enums.RestaurantStatus;
+import org.springframework.stereotype.Component;
+
+@Component
+public class RestaurantMapper {
+
+    // DTO -> Entity (used during registration, before saving)
+    public Restaurant toEntity(RegisterRestaurantRequestDto dto) {
+        return Restaurant.builder()
+                .name(dto.getRestaurantName())
+                .address(dto.getAddress())
+                .status(RestaurantStatus.ACTIVE)
+                .build();
+    }
+}

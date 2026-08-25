@@ -2,9 +2,7 @@ package com.codeWithBishwash.scan_and_dine.entity;
 
 import com.codeWithBishwash.scan_and_dine.enums.StaffRole;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -14,6 +12,8 @@ import java.util.UUID;
 @Getter
 @Setter
 @NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class RestaurantStaff {
 
     @Id
