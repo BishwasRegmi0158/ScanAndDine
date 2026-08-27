@@ -1,0 +1,2 @@
+ALTER TABLE restaurant_staff
+    ADD COLUMN status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE';

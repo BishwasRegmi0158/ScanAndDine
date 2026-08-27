@@ -1,14 +1,20 @@
 package com.codeWithBishwash.scan_and_dine.service;
-import com.codeWithBishwash.scan_and_dine.dto.RegisterRestaurantRequestDto;
-import com.codeWithBishwash.scan_and_dine.dto.RegisterRestaurantResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.auth.AcceptInviteRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.auth.InviteInfoResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.RestaurantStaff;
+import com.codeWithBishwash.scan_and_dine.entity.VerificationToken;
+import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
+import com.codeWithBishwash.scan_and_dine.enums.TokenType;
 import com.codeWithBishwash.scan_and_dine.exception.DuplicateResourceException;
 import com.codeWithBishwash.scan_and_dine.mapper.RestaurantMapper;
 import com.codeWithBishwash.scan_and_dine.mapper.RestaurantStaffMapper;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantStaffRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.token.TokenService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +27,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final RestaurantMapper restaurantMapper;
     private final RestaurantStaffMapper staffMapper;
+    private final VerificationTokenService tokenService;
 
     @Transactional
     public RegisterRestaurantResponseDto registerRestaurant(RegisterRestaurantRequestDto request) {
@@ -36,5 +43,25 @@ public class AuthService {
         );
 
         return staffMapper.toResponseDto(owner);
+    }
+    @Transactional(readOnly = true)
+    public InviteInfoResponseDto validateInviteToken(String rawToken) {
+        VerificationToken token = tokenService.getValidToken(rawToken, TokenType.INVITE);
+        return InviteInfoResponseDto.builder()
+                .email(token.getStaff().getEmail())
+                .valid(true)
+                .build();
+    }
+
+    @Transactional
+    public void acceptInvite(AcceptInviteRequestDto dto) {
+        VerificationToken token = tokenService.getValidToken(dto.getToken(), TokenType.INVITE);
+
+        RestaurantStaff staff = token.getStaff();
+        staff.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        staff.setStatus(StaffStatus.ACTIVE);
+        staffRepository.save(staff);
+
+        tokenService.markUsed(token);
     }
 }

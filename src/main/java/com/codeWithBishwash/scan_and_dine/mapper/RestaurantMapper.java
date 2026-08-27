@@ -1,7 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.mapper;
 
 
-import com.codeWithBishwash.scan_and_dine.dto.RegisterRestaurantRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantRequestDto;
 import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
 import com.codeWithBishwash.scan_and_dine.enums.RestaurantStatus;
 import org.springframework.stereotype.Component;

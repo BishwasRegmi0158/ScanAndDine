@@ -1,10 +1,9 @@
-package com.codeWithBishwash.scan_and_dine.dto;
+package com.codeWithBishwash.scan_and_dine.dto.restaurent;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 

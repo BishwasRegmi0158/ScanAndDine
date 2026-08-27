@@ -1,6 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.entity;
 
 import com.codeWithBishwash.scan_and_dine.enums.StaffRole;
+import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -36,6 +37,11 @@ public class RestaurantStaff {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private StaffRole role;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private StaffStatus status = StaffStatus.PENDING;
 
     @Column(name = "created_at", updatable = false)
     private Instant createdAt = Instant.now();
