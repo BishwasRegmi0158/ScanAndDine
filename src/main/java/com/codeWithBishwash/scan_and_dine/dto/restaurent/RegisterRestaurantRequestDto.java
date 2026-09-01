@@ -13,11 +13,11 @@ import lombok.NoArgsConstructor;
 
 
 public class RegisterRestaurantRequestDto {
-    @NotBlank String restaurantName;
-    String address;
-    @NotBlank String ownerName;
+    @NotBlank private String restaurantName;
+    private String address;
+    @NotBlank private String ownerName;
     @Email
-    @NotBlank String email;
+    @NotBlank private String email;
     @NotBlank @Size(min = 6, max = 20)
-    String password;
+    private String password;
 }

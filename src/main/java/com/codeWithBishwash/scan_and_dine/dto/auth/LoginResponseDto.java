@@ -1,0 +1,17 @@
+package com.codeWithBishwash.scan_and_dine.dto.auth;
+
+import com.codeWithBishwash.scan_and_dine.enums.StaffRole;
+import lombok.Builder;
+import lombok.Getter;
+
+import java.util.UUID;
+
+@Getter
+@Builder
+public class LoginResponseDto {
+    private String token;
+    private UUID staffId;
+    private UUID restaurantId;
+    private String email;
+    private StaffRole role;
+}

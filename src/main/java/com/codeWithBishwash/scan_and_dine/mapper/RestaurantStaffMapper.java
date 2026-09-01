@@ -1,11 +1,14 @@
 package com.codeWithBishwash.scan_and_dine.mapper;
 
+import com.codeWithBishwash.scan_and_dine.dto.auth.LoginResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.RestaurantStaff;
 import com.codeWithBishwash.scan_and_dine.enums.StaffRole;
+import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -39,6 +42,27 @@ public class RestaurantStaffMapper {
                 .email(staff.getEmail())
                 .role(staff.getRole())
                 .status(staff.getStatus())
+                .build();
+    }
+
+    // Entity -> DTO (used in the login response)
+    public LoginResponseDto toLoginResponseDto(RestaurantStaff staff, String token) {
+        return LoginResponseDto.builder()
+                .token(token)
+                .staffId(staff.getId())
+                .restaurantId(staff.getRestaurant().getId())
+                .email(staff.getEmail())
+                .role(staff.getRole())
+                .build();
+    }
+    // DTO -> Entity (used during staff invite, before saving)
+    public RestaurantStaff toInviteEntity(InviteStaffRequestDto dto, Restaurant restaurant) {
+        return RestaurantStaff.builder()
+                .email(dto.getEmail())
+                .role(dto.getRole())
+                .restaurant(restaurant)
+                .status(StaffStatus.PENDING)
+                .password(null)
                 .build();
     }
 }

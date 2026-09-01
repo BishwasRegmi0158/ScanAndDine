@@ -12,9 +12,8 @@ import java.util.UUID;
 @NoArgsConstructor
 @Builder
 public class RegisterRestaurantResponseDto {
-    UUID restaurantId;
-    UUID staffId;
-    String email;
-    String role;
-
+    private UUID restaurantId;
+    private UUID staffId;
+    private String email;
+    private String role;
 }

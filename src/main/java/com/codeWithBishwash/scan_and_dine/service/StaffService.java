@@ -12,9 +12,9 @@ import com.codeWithBishwash.scan_and_dine.mapper.RestaurantStaffMapper;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantStaffRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.UUID;
 
 @Service
@@ -38,20 +38,19 @@ public class StaffService {
         Restaurant restaurant = restaurantRepository.findById(restaurantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found"));
 
-        RestaurantStaff staff = staffRepository.save(
-                RestaurantStaff.builder()
-                        .email(dto.getEmail())
-                        .role(dto.getRole())
-                        .restaurant(restaurant)   // fixed: was .restaurantId(restaurantId)
-                        .status(StaffStatus.PENDING)
-                        .password(null)
-                        .build());
+        try {
+            RestaurantStaff staff = staffRepository.save(
+                    restaurantStaffMapper.toInviteEntity(dto, restaurant));
 
-        String rawToken = tokenService.issueToken(staff, TokenType.INVITE, TokenPolicy.INVITE_TTL);
+            String rawToken = tokenService.issueToken(staff, TokenType.INVITE, TokenPolicy.INVITE_TTL);
 
-        EmailMessageFactoryService.EmailMessage email = emailMessageFactory.inviteMessage(rawToken);
-        emailService.sendEmail(staff.getEmail(), email.subject(), email.body());
+            EmailMessageFactoryService.EmailMessage email = emailMessageFactory.inviteMessage(rawToken);
+            emailService.sendEmail(staff.getEmail(), email.subject(), email.body());
 
-        return restaurantStaffMapper.toInviteStaffResponseDto(staff);
+            return restaurantStaffMapper.toInviteStaffResponseDto(staff);
+
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateResourceException("A staff account with this email already exists");
+        }
     }
 }

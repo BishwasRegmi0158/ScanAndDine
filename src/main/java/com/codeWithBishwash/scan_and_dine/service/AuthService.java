@@ -1,6 +1,11 @@
 package com.codeWithBishwash.scan_and_dine.service;
+
+import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
+import com.codeWithBishwash.scan_and_dine.config.JwtService;
 import com.codeWithBishwash.scan_and_dine.dto.auth.AcceptInviteRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.auth.InviteInfoResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.auth.LoginRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.auth.LoginResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
@@ -9,15 +14,20 @@ import com.codeWithBishwash.scan_and_dine.entity.VerificationToken;
 import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
 import com.codeWithBishwash.scan_and_dine.enums.TokenType;
 import com.codeWithBishwash.scan_and_dine.exception.DuplicateResourceException;
+import com.codeWithBishwash.scan_and_dine.exception.InvalidCredentialsException;
 import com.codeWithBishwash.scan_and_dine.mapper.RestaurantMapper;
 import com.codeWithBishwash.scan_and_dine.mapper.RestaurantStaffMapper;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantStaffRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.token.TokenService;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -28,6 +38,9 @@ public class AuthService {
     private final RestaurantMapper restaurantMapper;
     private final RestaurantStaffMapper staffMapper;
     private final VerificationTokenService tokenService;
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+    private final RestaurantStaffMapper restaurantStaffMapper;
 
     @Transactional
     public RegisterRestaurantResponseDto registerRestaurant(RegisterRestaurantRequestDto request) {
@@ -44,6 +57,29 @@ public class AuthService {
 
         return staffMapper.toResponseDto(owner);
     }
+
+    @Transactional(readOnly = true)
+    public LoginResponseDto login(LoginRequestDto dto) {
+
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(dto.getEmail(), dto.getPassword())
+            );
+        } catch (BadCredentialsException e) {
+            throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+
+        if (userDetails.getStaff().getStatus() != StaffStatus.ACTIVE) {
+            throw new InvalidCredentialsException("Account is not active");
+        }
+
+        String token = jwtService.generateToken(userDetails);
+        return restaurantStaffMapper.toLoginResponseDto(userDetails.getStaff(), token);
+    }
+
     @Transactional(readOnly = true)
     public InviteInfoResponseDto validateInviteToken(String rawToken) {
         VerificationToken token = tokenService.getValidToken(rawToken, TokenType.INVITE);
