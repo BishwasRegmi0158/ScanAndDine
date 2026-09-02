@@ -1,0 +1,2 @@
+
+ALTER TABLE restaurant_staff ALTER COLUMN name DROP NOT NULL;

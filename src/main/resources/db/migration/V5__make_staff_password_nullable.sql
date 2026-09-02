@@ -1,0 +1,1 @@
+ALTER TABLE restaurant_staff ALTER COLUMN password DROP NOT NULL;

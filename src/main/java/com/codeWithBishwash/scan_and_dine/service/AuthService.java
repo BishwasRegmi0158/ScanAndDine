@@ -94,6 +94,7 @@ public class AuthService {
         VerificationToken token = tokenService.getValidToken(dto.getToken(), TokenType.INVITE);
 
         RestaurantStaff staff = token.getStaff();
+        staff.setName(dto.getName());
         staff.setPassword(passwordEncoder.encode(dto.getNewPassword()));
         staff.setStatus(StaffStatus.ACTIVE);
         staffRepository.save(staff);

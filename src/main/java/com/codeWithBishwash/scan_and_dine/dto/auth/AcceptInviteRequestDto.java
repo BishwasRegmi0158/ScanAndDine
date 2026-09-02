@@ -11,6 +11,9 @@ public class AcceptInviteRequestDto {
     private String token;
 
     @NotBlank
+    private String name;
+
+    @NotBlank
     @Size(min = 8, message = "Password must be at least 8 characters")
     private String newPassword;
 }

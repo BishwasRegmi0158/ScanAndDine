@@ -22,6 +22,7 @@ public class RestaurantStaffMapper {
                 .email(dto.getEmail())
                 .password(encodedPassword)
                 .role(StaffRole.OWNER)
+                .status(StaffStatus.ACTIVE)
                 .build();
     }
 
