@@ -23,8 +23,9 @@ public class VerificationTokenService {
     // creates a new token and return raw token
     @Transactional
     public String issueToken(RestaurantStaff staff, TokenType type, Duration validFor) {
-        String rawToken = tokenGeneratorService.generateRawToken();
+        tokenRepository.invalidateAllUnused(staff.getId(), type);
 
+        String rawToken = tokenGeneratorService.generateRawToken();
         VerificationToken token = VerificationToken.builder()
                 .tokenHash(tokenGeneratorService.hashToken(rawToken))
                 .type(type)
@@ -58,9 +59,11 @@ public class VerificationTokenService {
 
     // flips the used flag
 
+
     @Transactional
     public void markUsed(VerificationToken token) {
         token.setUsed(true);
         tokenRepository.save(token);
+        tokenRepository.invalidateAllUnused(token.getStaff().getId(), token.getType());
     }
 }

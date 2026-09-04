@@ -1,11 +1,15 @@
 package com.codeWithBishwash.scan_and_dine.service;
 
 import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
-import com.codeWithBishwash.scan_and_dine.config.JwtService;
+import com.codeWithBishwash.scan_and_dine.config.ratelimit.RateLimitProperties;
+import com.codeWithBishwash.scan_and_dine.config.ratelimit.RateLimiterService;
 import com.codeWithBishwash.scan_and_dine.dto.auth.AcceptInviteRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.auth.InviteInfoResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.auth.LoginRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.auth.LoginResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.password.ForgotPasswordRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.password.ResetPasswordRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.password.ResetTokenInfoResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
@@ -15,10 +19,12 @@ import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
 import com.codeWithBishwash.scan_and_dine.enums.TokenType;
 import com.codeWithBishwash.scan_and_dine.exception.DuplicateResourceException;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidCredentialsException;
+import com.codeWithBishwash.scan_and_dine.exception.TooManyRequestsException;
 import com.codeWithBishwash.scan_and_dine.mapper.RestaurantMapper;
 import com.codeWithBishwash.scan_and_dine.mapper.RestaurantStaffMapper;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantStaffRepository;
+import com.codeWithBishwash.scan_and_dine.utils.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -27,6 +33,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
 
 @Service
 @RequiredArgsConstructor
@@ -41,6 +49,10 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final RestaurantStaffMapper restaurantStaffMapper;
+    private final RateLimiterService rateLimiterService;
+    private final EmailService emailService;
+    private final EmailMessageFactoryService emailMessageFactoryService;
+    private final RateLimitProperties rateLimitProperties;
 
     @Transactional
     public RegisterRestaurantResponseDto registerRestaurant(RegisterRestaurantRequestDto request) {
@@ -60,12 +72,18 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public LoginResponseDto login(LoginRequestDto dto) {
+        RateLimitProperties.Endpoint config = rateLimitProperties.get("login");
+        String emailKey = "rl:email:login:" + dto.getEmail().toLowerCase();
+
+        if (!rateLimiterService.isAllowed(emailKey, config.getMaxAttemptsPerAccount(), Duration.ofMinutes(config.getWindowMinutes()))) {
+            long retryAfter = rateLimiterService.getRemainingTtl(emailKey);
+            throw new TooManyRequestsException("Too many login attempts. Try again in " + retryAfter + " seconds.");
+        }
 
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(dto.getEmail(), dto.getPassword())
-            );
+                    new UsernamePasswordAuthenticationToken(dto.getEmail(), dto.getPassword()));
         } catch (BadCredentialsException e) {
             throw new InvalidCredentialsException("Invalid email or password");
         }
@@ -76,8 +94,53 @@ public class AuthService {
             throw new InvalidCredentialsException("Account is not active");
         }
 
+        rateLimiterService.reset(emailKey);
+
         String token = jwtService.generateToken(userDetails);
         return restaurantStaffMapper.toLoginResponseDto(userDetails.getStaff(), token);
+    }
+
+    public void forgotPassword(ForgotPasswordRequestDto request) {
+        RateLimitProperties.Endpoint config = rateLimitProperties.get("forgot-password");
+        String emailKey = "rl:email:forgot-password:" + request.getEmail().toLowerCase();
+
+        if (!rateLimiterService.isAllowed(emailKey, config.getMaxAttemptsPerAccount(), Duration.ofMinutes(config.getWindowMinutes()))) {
+            long retryAfter = rateLimiterService.getRemainingTtl(emailKey);
+            throw new TooManyRequestsException("Too many reset requests. Try again in " + retryAfter + " seconds.");
+        }
+
+        staffRepository.findByEmail(request.getEmail())
+                .filter(staff -> staff.getStatus() == StaffStatus.ACTIVE)
+                .ifPresent(staff -> {
+                    String rawToken = tokenService.issueToken(staff, TokenType.PASSWORD_RESET, TokenPolicy.PASSWORD_RESET_TTL);
+                    EmailMessageFactoryService.EmailMessage email = emailMessageFactoryService.passwordResetMessage(rawToken);
+                    emailService.sendEmail(staff.getEmail(), email.subject(), email.body());
+                });
+    }
+
+    @Transactional(readOnly = true)
+    public ResetTokenInfoResponseDto validateResetToken(String rawToken) {
+        VerificationToken token = tokenService.getValidToken(rawToken, TokenType.PASSWORD_RESET);
+        return ResetTokenInfoResponseDto.builder()
+                .email(token.getStaff().getEmail())
+                .valid(true)
+                .build();
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequestDto dto) {
+        VerificationToken token = tokenService.getValidToken(dto.getToken(), TokenType.PASSWORD_RESET);
+
+        RestaurantStaff staff = token.getStaff();
+
+        if (staff.getStatus() != StaffStatus.ACTIVE) {
+            throw new InvalidCredentialsException("Account is not active");
+        }
+
+        staff.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        staffRepository.save(staff);
+
+        tokenService.markUsed(token);
     }
 
     @Transactional(readOnly = true)

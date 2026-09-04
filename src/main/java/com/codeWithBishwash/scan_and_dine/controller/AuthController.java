@@ -1,12 +1,17 @@
 package com.codeWithBishwash.scan_and_dine.controller;
 
+import com.codeWithBishwash.scan_and_dine.config.ratelimit.RateLimit;
 import com.codeWithBishwash.scan_and_dine.dto.auth.AcceptInviteRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.auth.InviteInfoResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.auth.LoginRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.auth.LoginResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.password.ForgotPasswordRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.password.ResetPasswordRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.password.ResetTokenInfoResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
+import com.codeWithBishwash.scan_and_dine.enums.RateLimitKeyType;
 import com.codeWithBishwash.scan_and_dine.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -32,15 +37,41 @@ public class AuthController {
                 .body(ApiResponseDto.success("Restaurant registered successfully", response));
     }
 
+    @RateLimit(endpoint = "login", keyType = RateLimitKeyType.IP)
     @PostMapping("/login")
-    public ResponseEntity<ApiResponseDto<LoginResponseDto>> login(
-            @Valid @RequestBody LoginRequestDto request) {
-
+    public ResponseEntity<ApiResponseDto<LoginResponseDto>> login(@RequestBody LoginRequestDto request) {
         LoginResponseDto response = authService.login(request);
-
         return ResponseEntity.ok(ApiResponseDto.success("Login successful", response));
     }
 
+    @RateLimit(endpoint = "forgot-password", keyType = RateLimitKeyType.IP)
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponseDto<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequestDto request) {
+        authService.forgotPassword(request);
+        return ResponseEntity.ok(ApiResponseDto.success(
+                "If an account with that email exists, a reset link has been sent", null));
+    }
+
+    @RateLimit(endpoint = "reset-password-validate", keyType = RateLimitKeyType.IP)
+    @GetMapping("/reset-password/{token}")
+    public ResponseEntity<ApiResponseDto<ResetTokenInfoResponseDto>> validateResetToken(
+            @PathVariable String token) {
+
+        ResetTokenInfoResponseDto response = authService.validateResetToken(token);
+        return ResponseEntity.ok(ApiResponseDto.success("Token is valid", response));
+    }
+
+
+    @RateLimit(endpoint = "reset-password", keyType = RateLimitKeyType.IP)
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponseDto<Void>> resetPassword(
+            @Valid @RequestBody ResetPasswordRequestDto dto) {
+
+        authService.resetPassword(dto);
+        return ResponseEntity.ok(ApiResponseDto.success("Password reset successfully", null));
+    }
+
+    @RateLimit(endpoint = "invite-validate", keyType = RateLimitKeyType.IP)
     @GetMapping("/invite/{token}")
     public ResponseEntity<ApiResponseDto<InviteInfoResponseDto>> validateInvite(@PathVariable String token) {
         InviteInfoResponseDto response = authService.validateInviteToken(token);

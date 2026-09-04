@@ -8,10 +8,10 @@ import lombok.Setter;
 @Setter
 public class ResetPasswordRequestDto {
 
-    @NotBlank
+    @NotBlank(message = "Token is required")
     private String token;
 
-    @NotBlank
-    @Size(min = 8)
+    @NotBlank(message = "New password is required")
+    @Size(min = 8, message = "Password must be at least 8 characters")
     private String newPassword;
 }

@@ -1,5 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.config;
 
+import com.codeWithBishwash.scan_and_dine.utils.JwtAuthFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

@@ -1,5 +1,6 @@
-package com.codeWithBishwash.scan_and_dine.config;
+package com.codeWithBishwash.scan_and_dine.utils;
 
+import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;

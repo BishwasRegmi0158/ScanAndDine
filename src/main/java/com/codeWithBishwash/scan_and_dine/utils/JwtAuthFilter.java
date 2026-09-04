@@ -1,5 +1,6 @@
-package com.codeWithBishwash.scan_and_dine.config;
+package com.codeWithBishwash.scan_and_dine.utils;
 
+import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
