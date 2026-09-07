@@ -4,6 +4,7 @@ import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.staff.StaffListItemDto;
 import com.codeWithBishwash.scan_and_dine.service.StaffService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/staff")
@@ -32,5 +36,42 @@ public class StaffController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponseDto.success("Staff invited successfully", response));
+    }
+    @GetMapping
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    public ResponseEntity<ApiResponseDto<List<StaffListItemDto>>> listStaff(
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+
+        List<StaffListItemDto> response = staffService.listStaff(currentUser.getRestaurantId());
+
+        return ResponseEntity.ok(ApiResponseDto.success("Staff retrieved successfully", response));
+    }
+    @PatchMapping("/{staffId}/deactivate")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    public ResponseEntity<ApiResponseDto<Void>> deactivateStaff(
+            @PathVariable UUID staffId,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+
+        staffService.deactivateStaff(
+                staffId,
+                currentUser.getStaffId(),
+                currentUser.getStaff().getRole(),
+                currentUser.getRestaurantId());
+
+        return ResponseEntity.ok(ApiResponseDto.success("Staff deactivated successfully", null));
+    }
+
+    @PatchMapping("/{staffId}/reactivate")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    public ResponseEntity<ApiResponseDto<Void>> reactivateStaff(
+            @PathVariable UUID staffId,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+
+        staffService.reactivateStaff(
+                staffId,
+                currentUser.getStaff().getRole(),
+                currentUser.getRestaurantId());
+
+        return ResponseEntity.ok(ApiResponseDto.success("Staff reactivated successfully", null));
     }
 }

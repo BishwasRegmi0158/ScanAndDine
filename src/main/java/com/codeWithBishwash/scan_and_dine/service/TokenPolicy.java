@@ -1,10 +1,17 @@
 package com.codeWithBishwash.scan_and_dine.service;
 
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
 import java.time.Duration;
 
-public final class TokenPolicy {
-    public static final Duration INVITE_TTL = Duration.ofDays(7);
-    public static final Duration PASSWORD_RESET_TTL = Duration.ofHours(1);
-
-    private TokenPolicy() {}
+@Component
+@ConfigurationProperties(prefix = "app.token")
+@Getter
+@Setter
+public class TokenPolicy {
+    private Duration inviteTtl = Duration.ofDays(7);
+    private Duration passwordResetTtl = Duration.ofHours(1);
 }

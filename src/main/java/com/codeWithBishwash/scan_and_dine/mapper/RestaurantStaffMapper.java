@@ -5,6 +5,7 @@ import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantReque
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.staff.StaffListItemDto;
 import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.RestaurantStaff;
 import com.codeWithBishwash.scan_and_dine.enums.StaffRole;
@@ -64,6 +65,17 @@ public class RestaurantStaffMapper {
                 .restaurant(restaurant)
                 .status(StaffStatus.PENDING)
                 .password(null)
+                .build();
+    }
+    // Entity -> DTO (used in the list-staff response)
+    public StaffListItemDto toStaffListItemDto(RestaurantStaff staff) {
+        return StaffListItemDto.builder()
+                .id(staff.getId())
+                .name(staff.getName())
+                .email(staff.getEmail())
+                .role(staff.getRole())
+                .status(staff.getStatus())
+                .createdAt(staff.getCreatedAt())
                 .build();
     }
 }

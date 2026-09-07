@@ -2,12 +2,16 @@ package com.codeWithBishwash.scan_and_dine.service;
 
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.staff.StaffListItemDto;
 import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.RestaurantStaff;
+import com.codeWithBishwash.scan_and_dine.enums.StaffRole;
 import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
 import com.codeWithBishwash.scan_and_dine.enums.TokenType;
 import com.codeWithBishwash.scan_and_dine.exception.DuplicateResourceException;
+import com.codeWithBishwash.scan_and_dine.exception.InvalidStaffOperationException;
 import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
+import com.codeWithBishwash.scan_and_dine.exception.StaffOperationForbiddenException;
 import com.codeWithBishwash.scan_and_dine.mapper.RestaurantStaffMapper;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantStaffRepository;
@@ -15,6 +19,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -27,6 +33,7 @@ public class StaffService {
     private final EmailMessageFactoryService emailMessageFactory;
     private final RestaurantStaffMapper restaurantStaffMapper;
     private final RestaurantRepository restaurantRepository;
+    private final TokenPolicy tokenPolicy;
 
     @Transactional
     public InviteStaffResponseDto inviteStaff(InviteStaffRequestDto dto, UUID restaurantId) {
@@ -42,7 +49,7 @@ public class StaffService {
             RestaurantStaff staff = staffRepository.save(
                     restaurantStaffMapper.toInviteEntity(dto, restaurant));
 
-            String rawToken = tokenService.issueToken(staff, TokenType.INVITE, TokenPolicy.INVITE_TTL);
+            String rawToken = tokenService.issueToken(staff, TokenType.INVITE, tokenPolicy.getInviteTtl());
 
             EmailMessageFactoryService.EmailMessage email = emailMessageFactory.inviteMessage(rawToken);
             emailService.sendEmail(staff.getEmail(), email.subject(), email.body());
@@ -52,5 +59,72 @@ public class StaffService {
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateResourceException("A staff account with this email already exists");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffListItemDto> listStaff(UUID restaurantId) {
+        return staffRepository.findByRestaurantId(restaurantId).stream()
+                .map(restaurantStaffMapper::toStaffListItemDto)
+                .toList();
+    }
+
+    @Transactional
+    public void deactivateStaff(UUID targetStaffId, UUID actingStaffId, StaffRole actingRole, UUID restaurantId) {
+        RestaurantStaff target = staffRepository.findById(targetStaffId)
+                .orElseThrow(() -> new ResourceNotFoundException("Staff not found"));
+
+        if (!target.getRestaurant().getId().equals(restaurantId)) {
+            throw new ResourceNotFoundException("Staff not found");
+        }
+
+        if (target.getId().equals(actingStaffId)) {
+            throw new StaffOperationForbiddenException("You cannot deactivate your own account");
+        }
+
+        if (rankOf(actingRole) < rankOf(target.getRole())) {
+            throw new StaffOperationForbiddenException("You do not have permission to deactivate this staff member");
+        }
+
+        if (target.getStatus() != StaffStatus.ACTIVE) {
+            throw new InvalidStaffOperationException("Only active staff can be deactivated");
+        }
+
+        target.setStatus(StaffStatus.DEACTIVATED);
+        staffRepository.save(target);
+
+        EmailMessageFactoryService.EmailMessage email = emailMessageFactory.staffDeactivatedMessage(target.getName());
+        emailService.sendEmail(target.getEmail(), email.subject(), email.body());
+    }
+
+    @Transactional
+    public void reactivateStaff(UUID targetStaffId, StaffRole actingRole, UUID restaurantId) {
+        RestaurantStaff target = staffRepository.findById(targetStaffId)
+                .orElseThrow(() -> new ResourceNotFoundException("Staff not found"));
+
+        if (!target.getRestaurant().getId().equals(restaurantId)) {
+            throw new ResourceNotFoundException("Staff not found");
+        }
+
+        if (rankOf(actingRole) < rankOf(target.getRole())) {
+            throw new StaffOperationForbiddenException("You do not have permission to reactivate this staff member");
+        }
+
+        if (target.getStatus() != StaffStatus.DEACTIVATED) {
+            throw new InvalidStaffOperationException("Only deactivated staff can be reactivated");
+        }
+
+        target.setStatus(StaffStatus.ACTIVE);
+        staffRepository.save(target);
+
+        EmailMessageFactoryService.EmailMessage email = emailMessageFactory.staffReactivatedMessage(target.getName());
+        emailService.sendEmail(target.getEmail(), email.subject(), email.body());
+    }
+
+    private int rankOf(StaffRole role) {
+        return switch (role) {
+            case OWNER -> 3;
+            case MANAGER -> 2;
+            case KITCHEN, WAITER -> 1;
+        };
     }
 }

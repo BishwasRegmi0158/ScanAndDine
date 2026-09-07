@@ -1,4 +1,5 @@
 package com.codeWithBishwash.scan_and_dine.exception;
+
 import com.codeWithBishwash.scan_and_dine.dto.error.ExceptionResponseDto;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -231,6 +232,35 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
     }
 
+    @ExceptionHandler(InvalidStaffOperationException.class)
+    public ResponseEntity<ExceptionResponseDto> handleInvalidStaffOperation(
+            InvalidStaffOperationException ex, HttpServletRequest request) {
+
+        ExceptionResponseDto response = new ExceptionResponseDto(
+                LocalDateTime.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(StaffOperationForbiddenException.class)
+    public ResponseEntity<ExceptionResponseDto> handleStaffOperationForbidden(
+            StaffOperationForbiddenException ex, HttpServletRequest request) {
+
+        ExceptionResponseDto response = new ExceptionResponseDto(
+                LocalDateTime.now(),
+                HttpStatus.FORBIDDEN.value(),
+                HttpStatus.FORBIDDEN.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+    }
 
 
 }

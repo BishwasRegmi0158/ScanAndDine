@@ -1,6 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.config;
 
 import com.codeWithBishwash.scan_and_dine.entity.RestaurantStaff;
+import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
@@ -37,5 +38,5 @@ public class CustomUserDetails implements UserDetails {
     @Override public boolean isAccountNonExpired() { return true; }
     @Override public boolean isAccountNonLocked() { return true; }
     @Override public boolean isCredentialsNonExpired() { return true; }
-    @Override public boolean isEnabled() { return true; }
+    @Override public boolean isEnabled() { return staff.getStatus() == StaffStatus.ACTIVE; }
 }

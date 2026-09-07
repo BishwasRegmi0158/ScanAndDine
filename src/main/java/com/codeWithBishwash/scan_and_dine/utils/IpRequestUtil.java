@@ -8,6 +8,6 @@ public final class IpRequestUtil {
 
     public static String extractClientIp(HttpServletRequest request) {
 
-        return request.getRemoteAddr();
+        return request.getRemoteAddr(); // Build in method
     }
 }

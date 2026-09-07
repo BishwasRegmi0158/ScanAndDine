@@ -53,6 +53,7 @@ public class AuthService {
     private final EmailService emailService;
     private final EmailMessageFactoryService emailMessageFactoryService;
     private final RateLimitProperties rateLimitProperties;
+    private final TokenPolicy tokenPolicy;
 
     @Transactional
     public RegisterRestaurantResponseDto registerRestaurant(RegisterRestaurantRequestDto request) {
@@ -112,7 +113,7 @@ public class AuthService {
         staffRepository.findByEmail(request.getEmail())
                 .filter(staff -> staff.getStatus() == StaffStatus.ACTIVE)
                 .ifPresent(staff -> {
-                    String rawToken = tokenService.issueToken(staff, TokenType.PASSWORD_RESET, TokenPolicy.PASSWORD_RESET_TTL);
+                    String rawToken = tokenService.issueToken(staff, TokenType.PASSWORD_RESET, tokenPolicy.getPasswordResetTtl());
                     EmailMessageFactoryService.EmailMessage email = emailMessageFactoryService.passwordResetMessage(rawToken);
                     emailService.sendEmail(staff.getEmail(), email.subject(), email.body());
                 });
