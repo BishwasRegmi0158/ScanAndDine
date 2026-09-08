@@ -14,4 +14,5 @@ import java.time.Duration;
 public class TokenPolicy {
     private Duration inviteTtl = Duration.ofDays(7);
     private Duration passwordResetTtl = Duration.ofHours(1);
+    private Duration refreshTtl = Duration.ofDays(7);
 }

@@ -48,9 +48,10 @@ public class RestaurantStaffMapper {
     }
 
     // Entity -> DTO (used in the login response)
-    public LoginResponseDto toLoginResponseDto(RestaurantStaff staff, String token) {
+    public LoginResponseDto toLoginResponseDto(RestaurantStaff staff, String token, String refreshToken) {
         return LoginResponseDto.builder()
                 .token(token)
+                .refreshToken(refreshToken)
                 .staffId(staff.getId())
                 .restaurantId(staff.getRestaurant().getId())
                 .email(staff.getEmail())

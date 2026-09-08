@@ -1,10 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.controller;
 
 import com.codeWithBishwash.scan_and_dine.config.ratelimit.RateLimit;
-import com.codeWithBishwash.scan_and_dine.dto.auth.AcceptInviteRequestDto;
-import com.codeWithBishwash.scan_and_dine.dto.auth.InviteInfoResponseDto;
-import com.codeWithBishwash.scan_and_dine.dto.auth.LoginRequestDto;
-import com.codeWithBishwash.scan_and_dine.dto.auth.LoginResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.auth.*;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.password.ForgotPasswordRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.password.ResetPasswordRequestDto;
@@ -82,5 +79,18 @@ public class AuthController {
     public ResponseEntity<ApiResponseDto<Void>> acceptInvite(@Valid @RequestBody AcceptInviteRequestDto dto) {
         authService.acceptInvite(dto);
         return ResponseEntity.ok(ApiResponseDto.success("Account activated successfully", null));
+    }
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponseDto<RefreshTokenResponseDto>> refresh(
+            @Valid @RequestBody RefreshTokenRequestDto dto) {
+        RefreshTokenResponseDto response = authService.refreshAccessToken(dto);
+        return ResponseEntity.ok(ApiResponseDto.success("Token refreshed successfully", response));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponseDto<Void>> logout(
+            @Valid @RequestBody RefreshTokenRequestDto dto) {
+        authService.logout(dto);
+        return ResponseEntity.ok(ApiResponseDto.success("Logged out successfully", null));
     }
 }

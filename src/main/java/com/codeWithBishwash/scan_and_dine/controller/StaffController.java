@@ -32,11 +32,14 @@ public class StaffController {
             @Valid @RequestBody InviteStaffRequestDto dto,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
 
-        InviteStaffResponseDto response = staffService.inviteStaff(dto, currentUser.getRestaurantId());
+        InviteStaffResponseDto response = staffService.inviteStaff(dto,
+                currentUser.getStaff().getRole(),
+                currentUser.getRestaurantId());
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponseDto.success("Staff invited successfully", response));
     }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<ApiResponseDto<List<StaffListItemDto>>> listStaff(
@@ -46,6 +49,7 @@ public class StaffController {
 
         return ResponseEntity.ok(ApiResponseDto.success("Staff retrieved successfully", response));
     }
+
     @PatchMapping("/{staffId}/deactivate")
     @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
     public ResponseEntity<ApiResponseDto<Void>> deactivateStaff(
@@ -73,5 +77,16 @@ public class StaffController {
                 currentUser.getRestaurantId());
 
         return ResponseEntity.ok(ApiResponseDto.success("Staff reactivated successfully", null));
+    }
+
+    @PostMapping("/{staffId}/resend-invite")
+    @PreAuthorize("hasAnyRole('OWNER', 'MANAGER')")
+    public ResponseEntity<ApiResponseDto<InviteStaffResponseDto>> resendInvite(
+            @PathVariable UUID staffId,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+
+        InviteStaffResponseDto response = staffService.resendInvite(staffId, currentUser.getRestaurantId());
+
+        return ResponseEntity.ok(ApiResponseDto.success("Invite resent successfully", response));
     }
 }

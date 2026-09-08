@@ -10,6 +10,7 @@ import java.util.UUID;
 @Builder
 public class LoginResponseDto {
     private String token;
+    private String refreshToken;
     private UUID staffId;
     private UUID restaurantId;
     private String email;

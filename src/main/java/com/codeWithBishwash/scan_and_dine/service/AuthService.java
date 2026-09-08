@@ -3,10 +3,7 @@ package com.codeWithBishwash.scan_and_dine.service;
 import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
 import com.codeWithBishwash.scan_and_dine.config.ratelimit.RateLimitProperties;
 import com.codeWithBishwash.scan_and_dine.config.ratelimit.RateLimiterService;
-import com.codeWithBishwash.scan_and_dine.dto.auth.AcceptInviteRequestDto;
-import com.codeWithBishwash.scan_and_dine.dto.auth.InviteInfoResponseDto;
-import com.codeWithBishwash.scan_and_dine.dto.auth.LoginRequestDto;
-import com.codeWithBishwash.scan_and_dine.dto.auth.LoginResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.auth.*;
 import com.codeWithBishwash.scan_and_dine.dto.password.ForgotPasswordRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.password.ResetPasswordRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.password.ResetTokenInfoResponseDto;
@@ -26,15 +23,20 @@ import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantStaffRepository;
 import com.codeWithBishwash.scan_and_dine.utils.JwtService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -54,6 +56,7 @@ public class AuthService {
     private final EmailMessageFactoryService emailMessageFactoryService;
     private final RateLimitProperties rateLimitProperties;
     private final TokenPolicy tokenPolicy;
+    private final RefreshTokenService refreshTokenService;
 
     @Transactional
     public RegisterRestaurantResponseDto registerRestaurant(RegisterRestaurantRequestDto request) {
@@ -61,14 +64,19 @@ public class AuthService {
             throw new DuplicateResourceException("Email already registered: " + request.getEmail());
         }
 
-        Restaurant restaurant = restaurantRepository.save(restaurantMapper.toEntity(request));
+        try {
+            Restaurant restaurant = restaurantRepository.save(restaurantMapper.toEntity(request));
 
-        String encodedPassword = passwordEncoder.encode(request.getPassword());
-        RestaurantStaff owner = staffRepository.save(
-                staffMapper.toOwnerEntity(request, restaurant, encodedPassword)
-        );
+            String encodedPassword = passwordEncoder.encode(request.getPassword());
+            RestaurantStaff owner = staffRepository.save(
+                    staffMapper.toOwnerEntity(request, restaurant, encodedPassword)
+            );
 
-        return staffMapper.toResponseDto(owner);
+            return staffMapper.toResponseDto(owner);
+
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateResourceException("Email already registered: " + request.getEmail());
+        }
     }
 
     @Transactional(readOnly = true)
@@ -97,8 +105,10 @@ public class AuthService {
 
         rateLimiterService.reset(emailKey);
 
-        String token = jwtService.generateToken(userDetails);
-        return restaurantStaffMapper.toLoginResponseDto(userDetails.getStaff(), token);
+        String accessToken = jwtService.generateToken(userDetails);
+        String refreshToken = refreshTokenService.issueRefreshToken(userDetails.getStaff(), tokenPolicy.getRefreshTtl());
+
+        return restaurantStaffMapper.toLoginResponseDto(userDetails.getStaff(), accessToken, refreshToken);
     }
 
     public void forgotPassword(ForgotPasswordRequestDto request) {
@@ -164,5 +174,26 @@ public class AuthService {
         staffRepository.save(staff);
 
         tokenService.markUsed(token);
+    }
+
+    @Transactional
+    public RefreshTokenResponseDto refreshAccessToken(RefreshTokenRequestDto dto) {
+        RefreshTokenService.RotatedRefreshToken rotated =
+                refreshTokenService.validateAndRotate(dto.getRefreshToken(), tokenPolicy.getRefreshTtl());
+
+        List<GrantedAuthority> authorities = new ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority("ROLE_" + rotated.staff().getRole().name()));
+
+        CustomUserDetails userDetails = new CustomUserDetails(rotated.staff(), authorities);
+        String newAccessToken = jwtService.generateToken(userDetails);
+
+        return RefreshTokenResponseDto.builder()
+                .accessToken(newAccessToken)
+                .refreshToken(rotated.rawToken())
+                .build();
+    }
+                  //Logout
+    public void logout(RefreshTokenRequestDto dto) {
+        refreshTokenService.revokeToken(dto.getRefreshToken());
     }
 }

@@ -36,7 +36,11 @@ public class StaffService {
     private final TokenPolicy tokenPolicy;
 
     @Transactional
-    public InviteStaffResponseDto inviteStaff(InviteStaffRequestDto dto, UUID restaurantId) {
+    public InviteStaffResponseDto inviteStaff(InviteStaffRequestDto dto, StaffRole actingRole, UUID restaurantId) {
+
+        if (rankOf(actingRole) < rankOf(dto.getRole())) {
+            throw new StaffOperationForbiddenException("You cannot invite a staff member with a higher role than your own");
+        }
 
         if (staffRepository.existsByEmail(dto.getEmail())) {
             throw new DuplicateResourceException("A staff account with this email already exists");
@@ -59,6 +63,27 @@ public class StaffService {
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateResourceException("A staff account with this email already exists");
         }
+    }
+
+    @Transactional
+    public InviteStaffResponseDto resendInvite(UUID targetStaffId, UUID restaurantId) {
+        RestaurantStaff target = staffRepository.findById(targetStaffId)
+                .orElseThrow(() -> new ResourceNotFoundException("Staff not found"));
+
+        if (!target.getRestaurant().getId().equals(restaurantId)) {
+            throw new ResourceNotFoundException("Staff not found");
+        }
+
+        if (target.getStatus() != StaffStatus.PENDING) {
+            throw new InvalidStaffOperationException("Invite can only be resent to staff with a pending invite");
+        }
+
+        String rawToken = tokenService.issueToken(target, TokenType.INVITE, tokenPolicy.getInviteTtl());
+
+        EmailMessageFactoryService.EmailMessage email = emailMessageFactory.inviteMessage(rawToken);
+        emailService.sendEmail(target.getEmail(), email.subject(), email.body());
+
+        return restaurantStaffMapper.toInviteStaffResponseDto(target);
     }
 
     @Transactional(readOnly = true)
