@@ -15,5 +15,4 @@ public class UpdateTableRequestDto {
     private Integer capacity;
     private Boolean hasCandleLight;
     private Boolean hasTv;
-    private TableStatus status;
 }

@@ -11,4 +11,5 @@ public interface RestaurantStaffRepository extends JpaRepository<RestaurantStaff
     Optional<RestaurantStaff> findByEmail(String email);
     boolean existsByEmail(String email);
     List<RestaurantStaff> findByRestaurantId(UUID restaurantId);
+    Optional<RestaurantStaff> findByIdAndRestaurantId(UUID id, UUID restaurantId);
 }
