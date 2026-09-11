@@ -42,7 +42,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/api/public/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/public/**", "/api/admin/auth/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasAnyRole("SUPER_ADMIN", "BILLING_ADMIN", "SUPPORT_AGENT")
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

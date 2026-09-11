@@ -1,6 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.utils;
 
 import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
+import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
@@ -32,6 +33,7 @@ public class JwtService {
     public String generateToken(CustomUserDetails userDetails) {
         return Jwts.builder()
                 .subject(userDetails.getUsername())
+                .claim("type", "STAFF")          // ← add this line
                 .claim("staffId", userDetails.getStaffId().toString())
                 .claim("restaurantId", userDetails.getRestaurantId().toString())
                 .claim("role", userDetails.getStaff().getRole().name())
@@ -40,6 +42,32 @@ public class JwtService {
                 .signWith(getSigningKey())
                 .compact();
     }
+
+    public String generateAdminToken(SuperAdmin admin) {
+        return Jwts.builder()
+                .subject(admin.getEmail())
+                .claim("type", "ADMIN")
+                .claim("adminId", admin.getId().toString())
+                .claim("role", admin.getRole().name())
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + expirationMs))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    public boolean isAdminTokenValid(String token) {
+        try {
+            Claims claims = extractAllClaims(token);
+            return !isTokenExpired(claims);
+        } catch (ExpiredJwtException e) {
+            log.debug("Admin JWT expired: {}", e.getMessage());
+            return false;
+        } catch (JwtException | IllegalArgumentException e) {
+            log.warn("Admin JWT validation failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
 
     public String extractEmail(String token) {
         return extractClaim(token, Claims::getSubject);

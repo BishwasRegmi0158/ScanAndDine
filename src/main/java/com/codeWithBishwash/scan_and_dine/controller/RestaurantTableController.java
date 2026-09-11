@@ -2,7 +2,10 @@ package com.codeWithBishwash.scan_and_dine.controller;
 
 import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
-import com.codeWithBishwash.scan_and_dine.dto.table.*;
+import com.codeWithBishwash.scan_and_dine.dto.table.CreateTableRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.table.TableResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.table.UpdateTableRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.table.UpdateTableStatusRequestDto;
 import com.codeWithBishwash.scan_and_dine.enums.TableZone;
 import com.codeWithBishwash.scan_and_dine.service.RestaurantTableService;
 import jakarta.validation.Valid;
@@ -90,5 +93,16 @@ public class RestaurantTableController {
         restaurantTableService.deleteTable(restaurantId, tableId);
 
         return ResponseEntity.ok(ApiResponseDto.success("Table deleted successfully", null));
+    }
+
+    @PostMapping("/{tableId}/regenerate-qr")
+    public ResponseEntity<ApiResponseDto<TableResponseDto>> regenerateQrToken(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable UUID tableId) {
+
+        TableResponseDto response = restaurantTableService
+                .regenerateQrToken(userDetails.getRestaurantId(), tableId);
+
+        return ResponseEntity.ok(ApiResponseDto.success("QR code regenerated successfully", response));
     }
 }

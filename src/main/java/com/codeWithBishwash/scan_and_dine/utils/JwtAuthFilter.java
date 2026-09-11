@@ -1,6 +1,8 @@
 package com.codeWithBishwash.scan_and_dine.utils;
 
 import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
+import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.repository.SuperAdminRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -10,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -17,6 +21,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -25,6 +31,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final SuperAdminRepository superAdminRepository; // ← new
 
     @Override
     protected void doFilterInternal(
@@ -41,6 +48,24 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(7);
+
+        // ← new: figure out token type before doing anything else
+        String type;
+        try {
+            type = jwtService.extractClaim(token, claims -> claims.get("type", String.class));
+        } catch (JwtException | IllegalArgumentException e) {
+            log.debug("Could not extract type from JWT: {}", e.getMessage());
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        if ("ADMIN".equals(type)) {
+            authenticateAdmin(token, request);
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        // existing STAFF flow — unchanged below
         String email;
 
         try {
@@ -64,5 +89,28 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    // ← new helper
+    private void authenticateAdmin(String token, HttpServletRequest request) {
+        if (SecurityContextHolder.getContext().getAuthentication() != null) return;
+        if (!jwtService.isAdminTokenValid(token)) return;
+
+        UUID adminId;
+        try {
+            adminId = UUID.fromString(jwtService.extractClaim(token, claims -> claims.get("adminId", String.class)));
+        } catch (JwtException | IllegalArgumentException e) {
+            log.debug("Could not extract adminId from JWT: {}", e.getMessage());
+            return;
+        }
+
+        SuperAdmin admin = superAdminRepository.findById(adminId).orElse(null);
+        if (admin == null || !admin.getIsActive()) return;
+
+        List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + admin.getRole().name()));
+        UsernamePasswordAuthenticationToken authToken =
+                new UsernamePasswordAuthenticationToken(admin, null, authorities);
+        authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        SecurityContextHolder.getContext().setAuthentication(authToken);
     }
 }

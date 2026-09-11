@@ -11,8 +11,10 @@ import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantReque
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.RestaurantStaff;
+import com.codeWithBishwash.scan_and_dine.entity.Tenant;
 import com.codeWithBishwash.scan_and_dine.entity.VerificationToken;
 import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
+import com.codeWithBishwash.scan_and_dine.enums.TenantStatus;
 import com.codeWithBishwash.scan_and_dine.enums.TokenType;
 import com.codeWithBishwash.scan_and_dine.exception.DuplicateResourceException;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidCredentialsException;
@@ -21,6 +23,7 @@ import com.codeWithBishwash.scan_and_dine.mapper.RestaurantMapper;
 import com.codeWithBishwash.scan_and_dine.mapper.RestaurantStaffMapper;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
 import com.codeWithBishwash.scan_and_dine.repository.RestaurantStaffRepository;
+import com.codeWithBishwash.scan_and_dine.repository.TenantRepository;
 import com.codeWithBishwash.scan_and_dine.utils.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -57,6 +60,7 @@ public class AuthService {
     private final RateLimitProperties rateLimitProperties;
     private final TokenPolicy tokenPolicy;
     private final RefreshTokenService refreshTokenService;
+    private final TenantRepository tenantRepository;
 
     @Transactional
     public RegisterRestaurantResponseDto registerRestaurant(RegisterRestaurantRequestDto request) {
@@ -101,6 +105,11 @@ public class AuthService {
 
         if (userDetails.getStaff().getStatus() != StaffStatus.ACTIVE) {
             throw new InvalidCredentialsException("Account is not active");
+        }
+        Tenant tenant = tenantRepository.findByRestaurantId(userDetails.getRestaurantId()).orElse(null);
+        if (tenant != null &&
+                (tenant.getStatus() == TenantStatus.SUSPENDED || tenant.getStatus() == TenantStatus.CANCELLED)) {
+            throw new InvalidCredentialsException("This restaurant's account is currently inactive");
         }
 
         rateLimiterService.reset(emailKey);

@@ -26,7 +26,7 @@ public class RestaurantTableService {
     private final RestaurantRepository restaurantRepository;
     private final RestaurantTableMapper restaurantTableMapper;
     private final TableQrGenerator tableQrGenerator;
-    private TableAssignmentRepository tableAssignmentRepository;
+    private final TableAssignmentRepository tableAssignmentRepository;
 
     public TableResponseDto createTable(UUID restaurantId, CreateTableRequestDto dto) {
 
@@ -113,5 +113,21 @@ public class RestaurantTableService {
         }
 
         return restaurantTableMapper.toQrResolveResponseDto(table);
+    }
+
+    public TableResponseDto regenerateQrToken(UUID restaurantId, UUID tableId) {
+
+        RestaurantTable table = restaurantTableRepository.findByIdAndRestaurantId(tableId, restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found"));
+
+        String newToken = tableQrGenerator.generateToken();
+        String newQrCodeUrl = tableQrGenerator.buildQrCodeUrl(newToken);
+
+        table.setQrToken(newToken);
+        table.setQrCodeUrl(newQrCodeUrl);
+
+        RestaurantTable saved = restaurantTableRepository.save(table);
+
+        return restaurantTableMapper.toResponseDto(saved);
     }
 }
