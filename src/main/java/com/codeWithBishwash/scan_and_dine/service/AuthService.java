@@ -87,11 +87,8 @@ public class AuthService {
     public LoginResponseDto login(LoginRequestDto dto) {
         RateLimitProperties.Endpoint config = rateLimitProperties.get("login");
         String emailKey = "rl:email:login:" + dto.getEmail().toLowerCase();
-
-        if (!rateLimiterService.isAllowed(emailKey, config.getMaxAttemptsPerAccount(), Duration.ofMinutes(config.getWindowMinutes()))) {
-            long retryAfter = rateLimiterService.getRemainingTtl(emailKey);
-            throw new TooManyRequestsException("Too many login attempts. Try again in " + retryAfter + " seconds.");
-        }
+        rateLimiterService.enforce(emailKey, config.getMaxAttemptsPerAccount(),
+                Duration.ofMinutes(config.getWindowMinutes()), "Too many login attempts.");
 
         Authentication authentication;
         try {
@@ -100,7 +97,6 @@ public class AuthService {
         } catch (BadCredentialsException e) {
             throw new InvalidCredentialsException("Invalid email or password");
         }
-
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
 
         if (userDetails.getStaff().getStatus() != StaffStatus.ACTIVE) {
@@ -123,11 +119,8 @@ public class AuthService {
     public void forgotPassword(ForgotPasswordRequestDto request) {
         RateLimitProperties.Endpoint config = rateLimitProperties.get("forgot-password");
         String emailKey = "rl:email:forgot-password:" + request.getEmail().toLowerCase();
-
-        if (!rateLimiterService.isAllowed(emailKey, config.getMaxAttemptsPerAccount(), Duration.ofMinutes(config.getWindowMinutes()))) {
-            long retryAfter = rateLimiterService.getRemainingTtl(emailKey);
-            throw new TooManyRequestsException("Too many reset requests. Try again in " + retryAfter + " seconds.");
-        }
+        rateLimiterService.enforce(emailKey, config.getMaxAttemptsPerAccount(),
+                Duration.ofMinutes(config.getWindowMinutes()), "Too many reset requests.");
 
         staffRepository.findByEmail(request.getEmail())
                 .filter(staff -> staff.getStatus() == StaffStatus.ACTIVE)

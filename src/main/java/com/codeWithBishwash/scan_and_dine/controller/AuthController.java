@@ -75,6 +75,7 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponseDto.success("Token is valid", response));
     }
 
+    @RateLimit(endpoint = "accept-invite", keyType = RateLimitKeyType.IP)
     @PostMapping("/accept-invite")
     public ResponseEntity<ApiResponseDto<Void>> acceptInvite(@Valid @RequestBody AcceptInviteRequestDto dto) {
         authService.acceptInvite(dto);

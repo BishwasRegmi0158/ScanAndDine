@@ -1,5 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.config.ratelimit;
 
+import com.codeWithBishwash.scan_and_dine.exception.TooManyRequestsException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -7,7 +8,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.Collections;
-
 @Service
 @RequiredArgsConstructor
 public class RateLimiterService {
@@ -31,5 +31,13 @@ public class RateLimiterService {
 
     public void reset(String key) {
         redisTemplate.delete(key);
+    }
+
+
+    public void enforce(String key, int limit, Duration window, String errorMessage) {
+        if (!isAllowed(key, limit, window)) {
+            long retryAfter = getRemainingTtl(key);
+            throw new TooManyRequestsException(errorMessage + " Try again in " + retryAfter + " seconds.");
+        }
     }
 }

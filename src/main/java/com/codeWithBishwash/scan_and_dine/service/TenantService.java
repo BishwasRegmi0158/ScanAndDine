@@ -2,6 +2,7 @@ package com.codeWithBishwash.scan_and_dine.service;
 
 import com.codeWithBishwash.scan_and_dine.dto.tenant.CreateTenantRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.tenant.TenantResponseDto;
+import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
 import com.codeWithBishwash.scan_and_dine.entity.Tenant;
 import com.codeWithBishwash.scan_and_dine.enums.TenantStatus;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidStaffOperationException;
@@ -22,6 +23,7 @@ public class TenantService {
     private final TenantRepository tenantRepository;
     private final TenantMapper tenantMapper;
     private final TenantSubscriptionService tenantSubscriptionService;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public TenantResponseDto createTenant(CreateTenantRequestDto dto) {
@@ -45,7 +47,7 @@ public class TenantService {
     }
 
     @Transactional
-    public void suspendTenant(UUID tenantId) {
+    public void suspendTenant(UUID tenantId, SuperAdmin admin) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tenant not found"));
 
@@ -55,11 +57,11 @@ public class TenantService {
 
         tenant.setStatus(TenantStatus.SUSPENDED);
         tenantRepository.save(tenant);
-        // TODO: PlatformAuditLog.log(admin, tenant, "SUSPEND_TENANT")
+        auditLogService.log(admin, tenant, "SUSPEND_TENANT");
     }
 
     @Transactional
-    public void reactivateTenant(UUID tenantId) {
+    public void reactivateTenant(UUID tenantId, SuperAdmin admin) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tenant not found"));
 
@@ -69,16 +71,16 @@ public class TenantService {
 
         tenant.setStatus(TenantStatus.ACTIVE);
         tenantRepository.save(tenant);
-        // TODO: PlatformAuditLog.log(admin, tenant, "REACTIVATE_TENANT")
+        auditLogService.log(admin, tenant, "REACTIVATE_TENANT");
     }
 
     @Transactional
-    public void cancelTenant(UUID tenantId) {
+    public void cancelTenant(UUID tenantId, SuperAdmin admin) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tenant not found"));
 
         tenant.setStatus(TenantStatus.CANCELLED);
         tenantRepository.save(tenant);
-        // TODO: PlatformAuditLog.log(admin, tenant, "CANCEL_TENANT")
+        auditLogService.log(admin, tenant, "CANCEL_TENANT");
     }
 }

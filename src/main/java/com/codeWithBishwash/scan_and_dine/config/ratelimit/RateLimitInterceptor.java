@@ -26,8 +26,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         }
 
         RateLimit rateLimit = handlerMethod.getMethodAnnotation(RateLimit.class);
-        if (rateLimit == null || rateLimit.keyType() == RateLimitKeyType.EMAIL) {
-            // EMAIL-only limiting is handled inside the service layer, not here
+        if (rateLimit == null || rateLimit.keyType() != RateLimitKeyType.IP) {
             return true;
         }
 

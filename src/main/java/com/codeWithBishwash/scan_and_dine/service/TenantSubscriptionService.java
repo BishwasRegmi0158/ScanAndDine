@@ -4,6 +4,7 @@ import com.codeWithBishwash.scan_and_dine.dto.subscription.AssignPlanRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.subscription.ExtendSubscriptionRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.subscription.TenantSubscriptionResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.SubscriptionPlan;
+import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
 import com.codeWithBishwash.scan_and_dine.entity.Tenant;
 import com.codeWithBishwash.scan_and_dine.entity.TenantSubscription;
 import com.codeWithBishwash.scan_and_dine.enums.BillingCycle;
@@ -27,6 +28,7 @@ public class TenantSubscriptionService {
     private final TenantSubscriptionRepository tenantSubscriptionRepository;
     private final SubscriptionPlanRepository subscriptionPlanRepository;
     private final TenantSubscriptionMapper tenantSubscriptionMapper;
+    private final AuditLogService auditLogService;
 
     @Value("${app.trial.duration-days}")
     private int trialDurationDays;
@@ -34,7 +36,6 @@ public class TenantSubscriptionService {
     @Value("${app.trial.plan-name}")
     private String trialPlanName;
 
-    // called internally by TenantService right after a Tenant is created — no controller endpoint for this
     @Transactional
     public TenantSubscription createTrialSubscription(Tenant tenant) {
         SubscriptionPlan trialPlan = subscriptionPlanRepository.findByPlanName(trialPlanName)
@@ -44,7 +45,7 @@ public class TenantSubscriptionService {
         TenantSubscription subscription = TenantSubscription.builder()
                 .tenant(tenant)
                 .plan(trialPlan)
-                .billingCycle(BillingCycle.MONTHLY) // placeholder — trial isn't actually billed
+                .billingCycle(BillingCycle.MONTHLY)
                 .expiresAt(LocalDateTime.now().plusDays(trialDurationDays))
                 .status(SubscriptionStatus.ACTIVE)
                 .build();
@@ -60,9 +61,8 @@ public class TenantSubscriptionService {
         return tenantSubscriptionMapper.toResponseDto(subscription);
     }
 
-    // moves a tenant off trial (or their current plan) onto a real paid plan
     @Transactional
-    public TenantSubscriptionResponseDto assignPlan(UUID tenantId, AssignPlanRequestDto dto) {
+    public TenantSubscriptionResponseDto assignPlan(UUID tenantId, AssignPlanRequestDto dto, SuperAdmin admin) {
         TenantSubscription current = tenantSubscriptionRepository
                 .findByTenantIdAndStatus(tenantId, SubscriptionStatus.ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("No active subscription for this tenant"));
@@ -77,8 +77,8 @@ public class TenantSubscriptionService {
                 : LocalDateTime.now().plusMonths(1));
 
         TenantSubscription saved = tenantSubscriptionRepository.save(current);
+        auditLogService.log(admin, current.getTenant(), "PLAN_OVERRIDE");
         return tenantSubscriptionMapper.toResponseDto(saved);
-        // TODO: PlatformAuditLog.log(admin, tenant, "PLAN_OVERRIDE")
     }
 
     @Transactional

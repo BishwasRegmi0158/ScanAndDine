@@ -22,15 +22,14 @@ public class SaasInvoice {
     private UUID id;
 
     @Column(name = "invoice_number", nullable = false, unique = true, length = 30)
-    private String invoiceNumber; // e.g. "INV-2026-0001", human-readable for printing
-
+    private String invoiceNumber;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tenant_id", nullable = false)
     private Tenant tenant;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "subscription_id")
-    private TenantSubscription subscription; // which billing period this invoice covers
+    private TenantSubscription subscription;
 
     @Column(name = "amount", nullable = false)
     private BigDecimal amount;
@@ -47,10 +46,10 @@ public class SaasInvoice {
     private InvoiceStatus status = InvoiceStatus.UNPAID;
 
     @Column(name = "paid_at")
-    private LocalDateTime paidAt; // set manually by admin once payment is confirmed offline
+    private LocalDateTime paidAt;
 
     @Column(name = "notes")
-    private String notes; // e.g. "Paid via bank transfer, ref #4521"
+    private String notes;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

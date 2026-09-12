@@ -49,4 +49,9 @@ public class EmailMessageFactoryService {
 
     public record EmailMessage(String subject, String body) {
     }
+    public EmailMessage invoiceMessage(String restaurantName, String invoiceNumber) {
+        String body = "Dear " + restaurantName + ",\n\nPlease find attached invoice " + invoiceNumber
+                + ".\n\nThank you for using ScanAndDine.";
+        return new EmailMessage("Invoice " + invoiceNumber + " — ScanAndDine", body);
+    }
 }

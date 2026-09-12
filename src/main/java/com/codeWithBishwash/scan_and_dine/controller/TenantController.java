@@ -3,12 +3,14 @@ package com.codeWithBishwash.scan_and_dine.controller;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.tenant.CreateTenantRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.tenant.TenantResponseDto;
+import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
 import com.codeWithBishwash.scan_and_dine.service.TenantService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -44,22 +46,25 @@ public class TenantController {
 
     @PatchMapping("/{tenantId}/suspend")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<ApiResponseDto<Void>> suspendTenant(@PathVariable UUID tenantId) {
-        tenantService.suspendTenant(tenantId);
+    public ResponseEntity<ApiResponseDto<Void>> suspendTenant(
+            @PathVariable UUID tenantId, @AuthenticationPrincipal SuperAdmin admin) {
+        tenantService.suspendTenant(tenantId, admin);
         return ResponseEntity.ok(ApiResponseDto.success("Tenant suspended successfully", null));
     }
 
     @PatchMapping("/{tenantId}/reactivate")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<ApiResponseDto<Void>> reactivateTenant(@PathVariable UUID tenantId) {
-        tenantService.reactivateTenant(tenantId);
+    public ResponseEntity<ApiResponseDto<Void>> reactivateTenant(
+            @PathVariable UUID tenantId, @AuthenticationPrincipal SuperAdmin admin) {
+        tenantService.reactivateTenant(tenantId, admin);
         return ResponseEntity.ok(ApiResponseDto.success("Tenant reactivated successfully", null));
     }
 
     @PatchMapping("/{tenantId}/cancel")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<ApiResponseDto<Void>> cancelTenant(@PathVariable UUID tenantId) {
-        tenantService.cancelTenant(tenantId);
+    public ResponseEntity<ApiResponseDto<Void>> cancelTenant(
+            @PathVariable UUID tenantId, @AuthenticationPrincipal SuperAdmin admin) {
+        tenantService.cancelTenant(tenantId, admin);
         return ResponseEntity.ok(ApiResponseDto.success("Tenant cancelled successfully", null));
     }
 }
