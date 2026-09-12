@@ -147,9 +147,11 @@ public class StaffService {
 
     private int rankOf(StaffRole role) {
         return switch (role) {
-            case OWNER -> 3;
-            case MANAGER -> 2;
-            case KITCHEN, WAITER -> 1;
+            case OWNER -> 5;
+            case MANAGER -> 4;
+            case FINANCE -> 3;
+            case STORE_KEEPER, KITCHEN, WAITER -> 2;
+            case VIEWER -> 1;
         };
     }
 }
