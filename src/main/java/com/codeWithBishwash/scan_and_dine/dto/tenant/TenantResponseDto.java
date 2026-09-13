@@ -12,7 +12,6 @@ import java.util.UUID;
 public class TenantResponseDto {
     private UUID id;
     private String restaurantName;
-    private String subdomain;
     private String ownerEmail;
     private TenantStatus status;
     private UUID restaurantId; // null until onboarding links a Restaurant

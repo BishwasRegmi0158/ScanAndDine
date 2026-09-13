@@ -12,7 +12,6 @@ public class TenantMapper {
     public Tenant toEntity(CreateTenantRequestDto dto) {
         return Tenant.builder()
                 .restaurantName(dto.getRestaurantName())
-                .subdomain(dto.getSubdomain())
                 .ownerEmail(dto.getOwnerEmail())
                 .status(TenantStatus.TRIAL)
                 .build();
@@ -22,7 +21,6 @@ public class TenantMapper {
         return TenantResponseDto.builder()
                 .id(tenant.getId())
                 .restaurantName(tenant.getRestaurantName())
-                .subdomain(tenant.getSubdomain())
                 .ownerEmail(tenant.getOwnerEmail())
                 .status(tenant.getStatus())
                 .restaurantId(tenant.getRestaurant() != null ? tenant.getRestaurant().getId() : null)

@@ -2,7 +2,7 @@
 
 CREATE TABLE restaurant_tables (
                                    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                                   restaurant_id     UUID NOT NULL REFERENCES restaurants(id),
+                                   restaurant_id     UUID NOT NULL REFERENCES restaurant(id),
                                    table_number      VARCHAR(20) NOT NULL,
                                    zone              VARCHAR(20) NOT NULL,
                                    status            VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE',
@@ -29,7 +29,7 @@ CREATE INDEX idx_restaurant_tables_restaurant_zone ON restaurant_tables(restaura
 
 CREATE TABLE table_assignments (
                                    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                                   restaurant_id   UUID NOT NULL REFERENCES restaurants(id),
+                                   restaurant_id   UUID NOT NULL REFERENCES restaurant(id),
                                    table_id        UUID NOT NULL REFERENCES restaurant_tables(id),
                                    staff_id        UUID NOT NULL REFERENCES restaurant_staff(id),
                                    assigned_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

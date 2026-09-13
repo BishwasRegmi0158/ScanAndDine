@@ -10,9 +10,6 @@ public class CreateTenantRequestDto {
     private String restaurantName;
 
     @NotBlank
-    private String subdomain;
-
-    @NotBlank
     @Email
     private String ownerEmail;
 }

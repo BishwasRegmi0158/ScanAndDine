@@ -1,6 +1,8 @@
 package com.codeWithBishwash.scan_and_dine.repository;
 
 import com.codeWithBishwash.scan_and_dine.entity.RestaurantStaff;
+import com.codeWithBishwash.scan_and_dine.enums.StaffRole;
+import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -12,4 +14,6 @@ public interface RestaurantStaffRepository extends JpaRepository<RestaurantStaff
     boolean existsByEmail(String email);
     List<RestaurantStaff> findByRestaurantId(UUID restaurantId);
     Optional<RestaurantStaff> findByIdAndRestaurantId(UUID id, UUID restaurantId);
+    Optional<RestaurantStaff> findFirstByRestaurantIdAndRoleAndStatus(UUID restaurantId, StaffRole role, StaffStatus status);
+    Optional<RestaurantStaff> findByIdAndRestaurantIdAndStatus(UUID staffId, UUID restaurantId, StaffStatus status);
 }

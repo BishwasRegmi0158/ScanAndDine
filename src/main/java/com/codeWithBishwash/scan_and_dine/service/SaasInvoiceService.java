@@ -4,7 +4,6 @@ import com.codeWithBishwash.scan_and_dine.dto.invoice.CreateInvoiceRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.invoice.InvoiceResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.invoice.MarkInvoicePaidRequestDto;
 import com.codeWithBishwash.scan_and_dine.entity.SaasInvoice;
-import com.codeWithBishwash.scan_and_dine.entity.SubscriptionPlan;
 import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
 import com.codeWithBishwash.scan_and_dine.entity.Tenant;
 import com.codeWithBishwash.scan_and_dine.entity.TenantSubscription;

@@ -26,6 +26,23 @@ public class JwtService {
     @Value("${jwt.expiration-ms}")
     private long expirationMs;
 
+    @Value("${app.impersonation.expiration-minutes}")
+    private long impersonationExpirationMinutes;
+
+    public String generateImpersonationToken(CustomUserDetails userDetails, UUID impersonatingAdminId) {
+        return Jwts.builder()
+                .subject(userDetails.getUsername())
+                .claim("type", "STAFF")
+                .claim("staffId", userDetails.getStaffId().toString())
+                .claim("restaurantId", userDetails.getRestaurantId().toString())
+                .claim("role", userDetails.getStaff().getRole().name())
+                .claim("impersonatedBy", impersonatingAdminId.toString())
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + impersonationExpirationMinutes * 60 * 1000))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(secret.getBytes());
     }
