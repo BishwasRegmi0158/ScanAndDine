@@ -29,4 +29,6 @@ public interface MenuItemRepository extends JpaRepository<MenuItem, UUID> {
 
     // Used for MenuCategoryResponseDto.itemCount
     long countByCategoryIdAndActiveTrue(UUID categoryId);
+
+    List<MenuItem> findByCategoryIdAndActiveTrue(UUID categoryId);
 }

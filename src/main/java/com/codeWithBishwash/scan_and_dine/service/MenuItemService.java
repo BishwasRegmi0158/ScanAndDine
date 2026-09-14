@@ -1,0 +1,183 @@
+package com.codeWithBishwash.scan_and_dine.service;
+
+import com.codeWithBishwash.scan_and_dine.dto.menu.*;
+import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
+import com.codeWithBishwash.scan_and_dine.entity.MenuItem;
+import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
+import com.codeWithBishwash.scan_and_dine.exception.MenuValidationException;
+import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
+import com.codeWithBishwash.scan_and_dine.mapper.MenuItemMapper;
+import com.codeWithBishwash.scan_and_dine.repository.MenuCategoryRepository;
+import com.codeWithBishwash.scan_and_dine.repository.MenuItemRepository;
+import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
+public class MenuItemService {
+
+    private static final int MAX_NAME_LENGTH = 120;
+
+    private final MenuItemRepository menuItemRepository;
+    private final MenuCategoryRepository menuCategoryRepository;
+    private final RestaurantRepository restaurantRepository;
+    private final MenuItemMapper menuItemMapper;
+
+    @Transactional
+    public MenuItemResponseDto createItem(UUID restaurantId, MenuItemRequestDto dto) {
+        validateName(dto.getName(), true);
+        validatePrice(dto.getPrice(), true);
+
+        if (dto.getCategoryId() == null) {
+            throw new MenuValidationException("categoryId is required");
+        }
+        MenuCategory category = menuCategoryRepository.findByIdAndRestaurantId(dto.getCategoryId(), restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+
+        Restaurant restaurant = restaurantRepository.getReferenceById(restaurantId);
+
+        MenuItem item = menuItemMapper.toEntity(dto, restaurant, category);
+        MenuItem saved = menuItemRepository.save(item);
+
+        return menuItemMapper.toResponseDto(saved);
+    }
+
+    // Staff dashboard: active items regardless of `available`
+    public List<MenuItemResponseDto> listItemsForStaff(UUID restaurantId, UUID categoryId) {
+        List<MenuItem> items = (categoryId != null)
+                ? menuItemRepository.findByRestaurantIdAndCategoryIdAndActiveTrueOrderBySortOrderAscNameAscIdAsc(restaurantId, categoryId)
+                : menuItemRepository.findByRestaurantIdAndActiveTrueOrderBySortOrderAscNameAscIdAsc(restaurantId);
+
+        return items.stream().map(menuItemMapper::toResponseDto).toList();
+    }
+
+    // Guest/public menu: active AND available only — used by PublicMenuController
+    public List<MenuItemResponseDto> listItemsForGuest(UUID restaurantId, UUID categoryId) {
+        List<MenuItem> items = (categoryId != null)
+                ? menuItemRepository.findByRestaurantIdAndCategoryIdAndActiveTrueAndAvailableTrueOrderBySortOrderAscNameAscIdAsc(restaurantId, categoryId)
+                : menuItemRepository.findByRestaurantIdAndActiveTrueAndAvailableTrueOrderBySortOrderAscNameAscIdAsc(restaurantId);
+
+        return items.stream().map(menuItemMapper::toResponseDto).toList();
+    }
+
+    @Transactional
+    public MenuItemResponseDto updateItem(UUID restaurantId, UUID itemId, MenuItemRequestDto dto) {
+        MenuItem item = menuItemRepository.findByIdAndRestaurantId(itemId, restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Item not found"));
+
+        if (dto.getName() != null) {
+            validateName(dto.getName(), false);
+        }
+        if (dto.getPrice() != null) {
+            validatePrice(dto.getPrice(), false);
+        }
+
+        MenuCategory newCategory = null;
+        if (dto.getCategoryId() != null) {
+            newCategory = menuCategoryRepository.findByIdAndRestaurantId(dto.getCategoryId(), restaurantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+        }
+
+        menuItemMapper.updateEntity(item, dto, newCategory);
+        MenuItem saved = menuItemRepository.save(item);
+
+        return menuItemMapper.toResponseDto(saved);
+    }
+
+    @Transactional
+    public void deleteItem(UUID restaurantId, UUID itemId) {
+        MenuItem item = menuItemRepository.findByIdAndRestaurantId(itemId, restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Item not found"));
+
+        item.setActive(false);
+        menuItemRepository.save(item);
+    }
+
+    @Transactional
+    public MenuItemBulkCreateResponseDto bulkCreate(UUID restaurantId, MenuItemBulkCreateRequestDto request) {
+        List<MenuItemRequestDto> itemDtos = request.getItems();
+        if (itemDtos == null || itemDtos.isEmpty()) {
+            throw new MenuValidationException("items must not be empty");
+        }
+
+        Map<String, String> errors = new LinkedHashMap<>();
+        Map<UUID, MenuCategory> categoryCache = new HashMap<>();
+        Set<String> seenNames = new HashSet<>();
+
+        for (int i = 0; i < itemDtos.size(); i++) {
+            MenuItemRequestDto dto = itemDtos.get(i);
+            String prefix = "items[" + i + "]";
+
+            // name
+            if (dto.getName() == null || dto.getName().trim().isEmpty()) {
+                errors.put(prefix + ".name", "Name is required");
+            } else if (dto.getName().trim().length() > MAX_NAME_LENGTH) {
+                errors.put(prefix + ".name", "Name must be " + MAX_NAME_LENGTH + " characters or fewer");
+            } else {
+                String normalized = dto.getName().trim().toLowerCase();
+                if (!seenNames.add(normalized)) {
+                    errors.put(prefix + ".name", "Duplicate name within this batch: \"" + dto.getName().trim() + "\"");
+                }
+            }
+
+            // price
+            if (dto.getPrice() == null) {
+                errors.put(prefix + ".price", "Price is required");
+            } else if (dto.getPrice() < 0) {
+                errors.put(prefix + ".price", "Price must be zero or greater");
+            }
+
+            // categoryId — resolved once per unique id, cached, reused for the save step below
+            if (dto.getCategoryId() == null) {
+                errors.put(prefix + ".categoryId", "categoryId is required");
+            } else {
+                MenuCategory category = categoryCache.computeIfAbsent(dto.getCategoryId(),
+                        id -> menuCategoryRepository.findByIdAndRestaurantId(id, restaurantId).orElse(null));
+                if (category == null) {
+                    errors.put(prefix + ".categoryId", "Category not found for this restaurant");
+                }
+            }
+        }
+
+        if (!errors.isEmpty()) {
+            throw new MenuValidationException("Bulk create failed — see fieldErrors for details", errors);
+        }
+
+        Restaurant restaurant = restaurantRepository.getReferenceById(restaurantId);
+
+        List<MenuItem> toSave = new ArrayList<>();
+        for (MenuItemRequestDto dto : itemDtos) {
+            MenuCategory category = categoryCache.get(dto.getCategoryId());
+            toSave.add(menuItemMapper.toEntity(dto, restaurant, category));
+        }
+
+        List<MenuItem> saved = menuItemRepository.saveAll(toSave);
+        List<MenuItemResponseDto> responseItems = saved.stream().map(menuItemMapper::toResponseDto).toList();
+
+        return MenuItemBulkCreateResponseDto.builder().items(responseItems).build();
+    }
+
+    private void validateName(String name, boolean required) {
+        if (name == null || name.trim().isEmpty()) {
+            if (required) throw new MenuValidationException("Name is required");
+            return;
+        }
+        if (name.trim().length() > MAX_NAME_LENGTH) {
+            throw new MenuValidationException("Name must be " + MAX_NAME_LENGTH + " characters or fewer");
+        }
+    }
+
+    private void validatePrice(Long price, boolean required) {
+        if (price == null) {
+            if (required) throw new MenuValidationException("Price is required");
+            return;
+        }
+        if (price < 0) {
+            throw new MenuValidationException("Price must be zero or greater");
+        }
+    }
+}

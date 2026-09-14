@@ -13,4 +13,5 @@ public class MenuItemRequestDto {
     private Boolean available;
     private String imageUrl;
     private Integer sortOrder;
+    private Boolean active;
 }

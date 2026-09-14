@@ -25,7 +25,6 @@ public class MenuItemMapper {
                 .build();
     }
 
-
     public void updateEntity(MenuItem item, MenuItemRequestDto dto, MenuCategory newCategory) {
         if (newCategory != null) {
             item.setCategory(newCategory);
@@ -47,6 +46,9 @@ public class MenuItemMapper {
         }
         if (dto.getSortOrder() != null) {
             item.setSortOrder(dto.getSortOrder());
+        }
+        if (dto.getActive() != null) {
+            item.setActive(dto.getActive()); // reactivate (true) or re-deactivate (false) via PATCH
         }
     }
 
