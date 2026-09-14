@@ -1,5 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.mapper;
 
+import com.codeWithBishwash.scan_and_dine.dto.menu.LowStockAlertResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuItemRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuItemResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
@@ -64,6 +65,16 @@ public class MenuItemMapper {
                 .imageUrl(item.getImageUrl())
                 .sortOrder(item.getSortOrder())
                 .active(item.getActive())
+                .build();
+    }
+
+    public LowStockAlertResponseDto toLowStockAlertDto(MenuItem item) {
+        return LowStockAlertResponseDto.builder()
+                .itemId(item.getId())
+                .itemName(item.getName())
+                .categoryId(item.getCategory().getId())
+                .flaggedByStaffId(item.getFlaggedByStaffId())
+                .flaggedAt(item.getLowStockFlaggedAt())
                 .build();
     }
 }

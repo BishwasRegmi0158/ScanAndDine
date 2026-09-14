@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.*;
 
 @Service
@@ -95,6 +96,47 @@ public class MenuItemService {
 
         item.setActive(false);
         menuItemRepository.save(item);
+    }
+
+    // new: KITCHEN's action
+    @Transactional
+    public MenuItemResponseDto reportOutOfStock(UUID restaurantId, UUID itemId, UUID reportingStaffId) {
+        MenuItem item = menuItemRepository.findByIdAndRestaurantId(itemId, restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Item not found"));
+
+        item.setAvailable(false);
+        item.setLowStockFlaggedAt(Instant.now());
+        item.setFlaggedByStaffId(reportingStaffId);
+
+        MenuItem saved = menuItemRepository.save(item);
+        return menuItemMapper.toResponseDto(saved);
+    }
+
+    // new: STORE_KEEPER's alert list
+    public List<LowStockAlertResponseDto> listLowStockAlerts(UUID restaurantId) {
+        List<MenuItem> flagged = menuItemRepository
+                .findByRestaurantIdAndLowStockFlaggedAtIsNotNullOrderByLowStockFlaggedAtAsc(restaurantId);
+
+        return flagged.stream().map(menuItemMapper::toLowStockAlertDto).toList();
+    }
+
+    @Transactional
+    public MenuItemResponseDto updateAvailability(UUID restaurantId, UUID itemId, MenuItemAvailabilityRequestDto dto) {
+        if (dto.getAvailable() == null) {
+            throw new MenuValidationException("available is required");
+        }
+
+        MenuItem item = menuItemRepository.findByIdAndRestaurantId(itemId, restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Item not found"));
+
+        item.setAvailable(dto.getAvailable());
+        if (dto.getAvailable()) {
+            item.setLowStockFlaggedAt(null);
+            item.setFlaggedByStaffId(null);
+        }
+
+        MenuItem saved = menuItemRepository.save(item);
+        return menuItemMapper.toResponseDto(saved);
     }
 
     @Transactional
@@ -180,4 +222,6 @@ public class MenuItemService {
             throw new MenuValidationException("Price must be zero or greater");
         }
     }
+
+
 }

@@ -40,6 +40,12 @@ public class MenuItem {
     @Builder.Default
     private Boolean available = true;
 
+    @Column(name = "low_stock_flagged_at")
+    private Instant lowStockFlaggedAt; // null = no active alert
+
+    @Column(name = "flagged_by_staff_id")
+    private UUID flaggedByStaffId;
+
     @Column(name = "image_url")
     private String imageUrl;
 

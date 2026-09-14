@@ -31,4 +31,7 @@ public interface MenuItemRepository extends JpaRepository<MenuItem, UUID> {
     long countByCategoryIdAndActiveTrue(UUID categoryId);
 
     List<MenuItem> findByCategoryIdAndActiveTrue(UUID categoryId);
+
+
+    List<MenuItem> findByRestaurantIdAndLowStockFlaggedAtIsNotNullOrderByLowStockFlaggedAtAsc(UUID restaurantId);
 }

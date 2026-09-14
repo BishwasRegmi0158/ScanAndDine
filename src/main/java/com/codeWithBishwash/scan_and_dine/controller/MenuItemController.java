@@ -83,4 +83,40 @@ public class MenuItemController {
 
         return ResponseEntity.ok(ApiResponseDto.success("Item deactivated successfully", null));
     }
+
+    @PreAuthorize("hasAnyRole('OWNER','MANAGER','STORE_KEEPER')")
+    @PatchMapping("/api/menu-items/{itemId}/availability")
+    public ResponseEntity<ApiResponseDto<MenuItemResponseDto>> updateAvailability(
+            @PathVariable UUID itemId,
+            @RequestBody MenuItemAvailabilityRequestDto dto,
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
+        MenuItemResponseDto response =
+                menuItemService.updateAvailability(principal.getRestaurantId(), itemId, dto);
+
+        return ResponseEntity.ok(ApiResponseDto.success("Availability updated successfully", response));
+    }
+
+
+    @PreAuthorize("hasAnyRole('KITCHEN','STORE_KEEPER','OWNER','MANAGER')")
+    @PostMapping("/api/menu-items/{itemId}/report-out-of-stock")
+    public ResponseEntity<ApiResponseDto<MenuItemResponseDto>> reportOutOfStock(
+            @PathVariable UUID itemId,
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
+        MenuItemResponseDto response = menuItemService.reportOutOfStock(
+                principal.getRestaurantId(), itemId, principal.getStaffId());
+
+        return ResponseEntity.ok(ApiResponseDto.success("Item flagged as out of stock", response));
+    }
+
+    @PreAuthorize("hasAnyRole('STORE_KEEPER','OWNER','MANAGER')")
+    @GetMapping("/api/restaurants/{restaurantId}/menu-items/low-stock-alerts")
+    public ResponseEntity<ApiResponseDto<List<LowStockAlertResponseDto>>> listLowStockAlerts(
+            @AuthenticationPrincipal CustomUserDetails principal) {
+
+        List<LowStockAlertResponseDto> response = menuItemService.listLowStockAlerts(principal.getRestaurantId());
+
+        return ResponseEntity.ok(ApiResponseDto.success("Low stock alerts fetched successfully", response));
+    }
 }
