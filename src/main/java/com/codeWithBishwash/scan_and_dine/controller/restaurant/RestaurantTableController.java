@@ -30,8 +30,7 @@ public class RestaurantTableController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody CreateTableRequestDto request) {
 
-        UUID restaurantId = userDetails.getStaff().getRestaurant().getId();
-        TableResponseDto response = restaurantTableService.createTable(restaurantId, request);
+        TableResponseDto response = restaurantTableService.createTable(userDetails.getRestaurantId(), request);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -43,8 +42,7 @@ public class RestaurantTableController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @RequestParam(required = false) TableZone zone) {
 
-        UUID restaurantId = userDetails.getStaff().getRestaurant().getId();
-        List<TableResponseDto> response = restaurantTableService.getTables(restaurantId, zone);
+        List<TableResponseDto> response = restaurantTableService.getTables(userDetails.getRestaurantId(), zone);
 
         return ResponseEntity.ok(ApiResponseDto.success("Tables fetched successfully", response));
     }
@@ -54,8 +52,7 @@ public class RestaurantTableController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable UUID tableId) {
 
-        UUID restaurantId = userDetails.getStaff().getRestaurant().getId();
-        TableResponseDto response = restaurantTableService.getTable(restaurantId, tableId);
+        TableResponseDto response = restaurantTableService.getTable(userDetails.getRestaurantId(), tableId);
 
         return ResponseEntity.ok(ApiResponseDto.success("Table fetched successfully", response));
     }
@@ -66,8 +63,7 @@ public class RestaurantTableController {
             @PathVariable UUID tableId,
             @Valid @RequestBody UpdateTableRequestDto request) {
 
-        UUID restaurantId = userDetails.getStaff().getRestaurant().getId();
-        TableResponseDto response = restaurantTableService.updateTable(restaurantId, tableId, request);
+        TableResponseDto response = restaurantTableService.updateTable(userDetails.getRestaurantId(), tableId, request);
 
         return ResponseEntity.ok(ApiResponseDto.success("Table updated successfully", response));
     }
@@ -78,8 +74,7 @@ public class RestaurantTableController {
             @PathVariable UUID tableId,
             @Valid @RequestBody UpdateTableStatusRequestDto request) {
 
-        UUID restaurantId = userDetails.getStaff().getRestaurant().getId();
-        TableResponseDto response = restaurantTableService.updateTableStatus(restaurantId, tableId, request);
+        TableResponseDto response = restaurantTableService.updateTableStatus(userDetails.getRestaurantId(), tableId, request);
 
         return ResponseEntity.ok(ApiResponseDto.success("Table status updated successfully", response));
     }
@@ -89,8 +84,7 @@ public class RestaurantTableController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable UUID tableId) {
 
-        UUID restaurantId = userDetails.getStaff().getRestaurant().getId();
-        restaurantTableService.deleteTable(restaurantId, tableId);
+        restaurantTableService.deleteTable(userDetails.getRestaurantId(), tableId);
 
         return ResponseEntity.ok(ApiResponseDto.success("Table deleted successfully", null));
     }

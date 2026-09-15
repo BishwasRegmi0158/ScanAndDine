@@ -10,9 +10,6 @@ import java.util.UUID;
 @Entity
 @Table(
         name = "restaurant_tables",
-        // Enforces uniqueness at the DB level so a race between two concurrent createTable
-        // calls can't both pass the app-level existsByRestaurantIdAndTableNumber check and insert
-        // duplicate table numbers for the same restaurant.
         uniqueConstraints = @UniqueConstraint(columnNames = {"restaurant_id", "table_number"})
 )
 @Getter
@@ -26,7 +23,7 @@ public class RestaurantTable {
     @GeneratedValue
     private UUID id;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "restaurant_id", nullable = false)
     private Restaurant restaurant;
 

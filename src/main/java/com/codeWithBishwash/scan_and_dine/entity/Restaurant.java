@@ -27,6 +27,7 @@ public class Restaurant {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
+    @Builder.Default
     private RestaurantStatus status = RestaurantStatus.ACTIVE;
 
     @Column(length = 20)
@@ -41,6 +42,7 @@ public class Restaurant {
     private Boolean hasParking = false;
 
     @Column(name = "created_at", updatable = false)
+    @Builder.Default
     private Instant createdAt = Instant.now();
 
     @Column(name = "updated_at")
