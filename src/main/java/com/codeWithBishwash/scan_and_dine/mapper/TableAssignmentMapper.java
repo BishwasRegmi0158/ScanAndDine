@@ -11,11 +11,15 @@ public class TableAssignmentMapper {
 
     // Entity -> DTO (used in assign/list responses)
     public TableAssignmentResponseDto toResponseDto(TableAssignment assignment) {
+        RestaurantTable table = assignment.getTable();
+
         return TableAssignmentResponseDto.builder()
                 .assignmentId(assignment.getId())
-                .tableId(assignment.getTable().getId())
-                .tableNumber(assignment.getTable().getTableNumber())
-                .zone(assignment.getTable().getZone())
+                .tableId(table.getId())
+                .tableNumber(table.getTableNumber())
+                .floorId(table.getFloor().getId())
+                .floorName(table.getFloor().getName())
+                .zone(table.getZone())
                 .staffId(assignment.getStaff().getId())
                 .staffName(assignment.getStaff().getName())
                 .assignedAt(assignment.getAssignedAt())

@@ -29,6 +29,17 @@ public class Restaurant {
     @Column(nullable = false)
     private RestaurantStatus status = RestaurantStatus.ACTIVE;
 
+    @Column(length = 20)
+    private String phone;
+
+    @Column(name = "has_wifi", nullable = false)
+    @Builder.Default
+    private Boolean hasWifi = false;
+
+    @Column(name = "has_parking", nullable = false)
+    @Builder.Default
+    private Boolean hasParking = false;
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt = Instant.now();
 

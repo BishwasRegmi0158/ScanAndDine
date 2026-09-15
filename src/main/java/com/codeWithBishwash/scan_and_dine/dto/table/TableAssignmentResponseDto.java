@@ -15,6 +15,8 @@ public class TableAssignmentResponseDto {
     private UUID assignmentId;
     private UUID tableId;
     private String tableNumber;
+    private UUID floorId;
+    private String floorName;
     private TableZone zone;
     private UUID staffId;
     private String staffName;

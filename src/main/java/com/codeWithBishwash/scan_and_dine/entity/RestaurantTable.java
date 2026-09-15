@@ -8,7 +8,13 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "restaurant_tables")
+@Table(
+        name = "restaurant_tables",
+        // Enforces uniqueness at the DB level so a race between two concurrent createTable
+        // calls can't both pass the app-level existsByRestaurantIdAndTableNumber check and insert
+        // duplicate table numbers for the same restaurant.
+        uniqueConstraints = @UniqueConstraint(columnNames = {"restaurant_id", "table_number"})
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -24,8 +30,15 @@ public class RestaurantTable {
     @JoinColumn(name = "restaurant_id", nullable = false)
     private Restaurant restaurant;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "floor_id", nullable = false)
+    private Floor floor;
+
     @Column(name = "table_number", nullable = false, length = 20)
     private String tableNumber;
+
+    @Column(length = 100)
+    private String label;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -33,9 +46,11 @@ public class RestaurantTable {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
+    @Builder.Default
     private TableStatus status = TableStatus.AVAILABLE;
 
     @Column(nullable = false)
+    @Builder.Default
     private Integer capacity = 2;
 
     @Column(name = "qr_token", nullable = false, unique = true, length = 64)
@@ -45,12 +60,15 @@ public class RestaurantTable {
     private String qrCodeUrl;
 
     @Column(name = "has_candle_light", nullable = false)
+    @Builder.Default
     private Boolean hasCandleLight = false;
 
     @Column(name = "has_tv", nullable = false)
+    @Builder.Default
     private Boolean hasTv = false;
 
     @Column(name = "is_active", nullable = false)
+    @Builder.Default
     private Boolean isActive = true;
 
     @Column(name = "created_at", nullable = false, updatable = false)

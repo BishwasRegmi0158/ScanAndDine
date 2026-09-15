@@ -14,6 +14,8 @@ import java.util.UUID;
 public class TableResponseDto {
     private UUID id;
     private String tableNumber;
+    private UUID floorId;
+    private String floorName;
     private TableZone zone;
     private TableStatus status;
     private Integer capacity;

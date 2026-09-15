@@ -3,6 +3,8 @@ package com.codeWithBishwash.scan_and_dine.repository;
 import com.codeWithBishwash.scan_and_dine.entity.RestaurantTable;
 import com.codeWithBishwash.scan_and_dine.enums.TableZone;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,4 +21,18 @@ public interface RestaurantTableRepository extends JpaRepository<RestaurantTable
     Optional<RestaurantTable> findByQrToken(String qrToken);
 
     boolean existsByRestaurantIdAndTableNumber(UUID restaurantId, String tableNumber);
+
+    // Used by assignZone — fetch-joins floor to avoid N+1 lazy loads when mapping to TableAssignmentResponseDto
+    @Query("SELECT t FROM RestaurantTable t JOIN FETCH t.floor " +
+            "WHERE t.restaurant.id = :restaurantId AND t.zone = :zone AND t.isActive = true")
+    List<RestaurantTable> findByRestaurantIdAndZoneAndIsActiveTrueFetchFloor(
+            @Param("restaurantId") UUID restaurantId,
+            @Param("zone") TableZone zone);
+
+    @Query("SELECT t FROM RestaurantTable t JOIN FETCH t.floor " +
+            "WHERE t.restaurant.id = :restaurantId AND t.zone = :zone AND t.floor.id = :floorId AND t.isActive = true")
+    List<RestaurantTable> findByRestaurantIdAndZoneAndFloorIdAndIsActiveTrueFetchFloor(
+            @Param("restaurantId") UUID restaurantId,
+            @Param("zone") TableZone zone,
+            @Param("floorId") UUID floorId);
 }

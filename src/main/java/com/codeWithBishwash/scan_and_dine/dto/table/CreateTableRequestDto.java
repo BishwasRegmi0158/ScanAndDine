@@ -8,6 +8,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.util.UUID;
+
 @Getter
 @Builder
 @AllArgsConstructor
@@ -16,8 +18,12 @@ public class CreateTableRequestDto {
     private String tableNumber;
 
     @NotNull
+    private UUID floorId;
+
+    @NotNull
     private TableZone zone;
 
+    @NotNull
     @Min(1)
     private Integer capacity;
 

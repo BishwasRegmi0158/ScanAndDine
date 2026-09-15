@@ -15,6 +15,8 @@ public class AssignZoneRequestDto {
     @NotNull
     private TableZone zone;
 
+    private UUID floorId;
+
     @NotNull
     private UUID staffId;
 }
