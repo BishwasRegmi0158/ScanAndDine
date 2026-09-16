@@ -50,7 +50,7 @@ public class JwtService {
     public String generateToken(CustomUserDetails userDetails) {
         return Jwts.builder()
                 .subject(userDetails.getUsername())
-                .claim("type", "STAFF")          // ← add this line
+                .claim("type", "STAFF")
                 .claim("staffId", userDetails.getStaffId().toString())
                 .claim("restaurantId", userDetails.getRestaurantId().toString())
                 .claim("role", userDetails.getStaff().getRole().name())

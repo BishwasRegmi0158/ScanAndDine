@@ -155,4 +155,10 @@ public class GlobalExceptionHandler {
         );
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
+    @ExceptionHandler(InvalidOrderRequestException.class)
+    public ResponseEntity<ExceptionResponseDto> handleInvalidOrderRequest(InvalidOrderRequestException ex, HttpServletRequest request) {
+
+        ExceptionResponseDto response = new ExceptionResponseDto(LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), ex.getMessage(), request.getRequestURI(), null);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
 }
