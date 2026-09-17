@@ -1,8 +1,8 @@
 package com.codeWithBishwash.scan_and_dine.service.auth;
 
 import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
-import com.codeWithBishwash.scan_and_dine.entity.RestaurantStaff;
-import com.codeWithBishwash.scan_and_dine.repository.RestaurantStaffRepository;
+import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantStaff;
+import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantStaffRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;

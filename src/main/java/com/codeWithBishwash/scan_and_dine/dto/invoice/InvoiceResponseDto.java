@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.dto.invoice;
 
-import com.codeWithBishwash.scan_and_dine.enums.InvoiceStatus;
+import com.codeWithBishwash.scan_and_dine.enums.tenant.InvoiceStatus;
 import lombok.Builder;
 import lombok.Getter;
 

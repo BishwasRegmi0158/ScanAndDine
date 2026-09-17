@@ -6,6 +6,7 @@ import com.codeWithBishwash.scan_and_dine.dto.order.OrderResponseDto;
 import com.codeWithBishwash.scan_and_dine.service.order.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,6 +25,8 @@ public class PublicOrderController {
             @Valid @RequestBody CreateGuestOrderRequestDto dto) {
 
         OrderResponseDto response = orderService.createGuestOrder(restaurantId, dto);
-        return ResponseEntity.ok(ApiResponseDto.success("Order placed successfully", response));
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponseDto.success("Order placed successfully", response));
     }
 }

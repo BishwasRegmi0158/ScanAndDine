@@ -4,7 +4,7 @@ import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.invoice.CreateInvoiceRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.invoice.InvoiceResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.invoice.MarkInvoicePaidRequestDto;
-import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.entity.auth.SuperAdmin;
 import com.codeWithBishwash.scan_and_dine.service.platform.SaasInvoiceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

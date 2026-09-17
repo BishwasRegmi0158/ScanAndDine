@@ -1,7 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.utils;
 
 import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
-import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.entity.auth.SuperAdmin;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;

@@ -3,7 +3,7 @@ package com.codeWithBishwash.scan_and_dine.controller.platform;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.tenant.CreateTenantRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.tenant.TenantResponseDto;
-import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.entity.auth.SuperAdmin;
 import com.codeWithBishwash.scan_and_dine.service.platform.TenantService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

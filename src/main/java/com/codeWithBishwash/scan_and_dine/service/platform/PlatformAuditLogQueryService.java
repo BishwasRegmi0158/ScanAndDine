@@ -1,8 +1,8 @@
 package com.codeWithBishwash.scan_and_dine.service.platform;
 
 import com.codeWithBishwash.scan_and_dine.dto.audit.PlatformAuditLogResponseDto;
-import com.codeWithBishwash.scan_and_dine.mapper.PlatformAuditLogMapper;
-import com.codeWithBishwash.scan_and_dine.repository.PlatformAuditLogRepository;
+import com.codeWithBishwash.scan_and_dine.mapper.audit.PlatformAuditLogMapper;
+import com.codeWithBishwash.scan_and_dine.repository.audit.PlatformAuditLogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

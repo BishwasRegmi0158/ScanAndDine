@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.config.ratelimit;
 
-import com.codeWithBishwash.scan_and_dine.enums.RateLimitKeyType;
+import com.codeWithBishwash.scan_and_dine.enums.auth.RateLimitKeyType;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

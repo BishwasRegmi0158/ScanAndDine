@@ -8,7 +8,7 @@ import com.codeWithBishwash.scan_and_dine.dto.password.ResetPasswordRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.password.ResetTokenInfoResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
-import com.codeWithBishwash.scan_and_dine.enums.RateLimitKeyType;
+import com.codeWithBishwash.scan_and_dine.enums.auth.RateLimitKeyType;
 import com.codeWithBishwash.scan_and_dine.service.auth.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

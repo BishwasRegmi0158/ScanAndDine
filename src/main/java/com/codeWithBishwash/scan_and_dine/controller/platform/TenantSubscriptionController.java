@@ -4,7 +4,7 @@ import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.subscription.AssignPlanRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.subscription.ExtendSubscriptionRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.subscription.TenantSubscriptionResponseDto;
-import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.entity.auth.SuperAdmin;
 import com.codeWithBishwash.scan_and_dine.service.platform.TenantSubscriptionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

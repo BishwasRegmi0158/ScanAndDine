@@ -1,0 +1,16 @@
+package com.codeWithBishwash.scan_and_dine.dto.menu;
+
+import lombok.Data;
+
+import java.util.List;
+import java.util.UUID;
+
+@Data
+public class AddOnGroupRequestDto {
+    private UUID id;
+    private String name;
+    private Boolean required;
+    private Integer maxSelections;
+    private Integer sortOrder;
+    private List<AddOnOptionRequestDto> options;
+}

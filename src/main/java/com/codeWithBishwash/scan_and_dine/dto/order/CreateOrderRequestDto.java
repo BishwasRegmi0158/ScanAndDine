@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.dto.order;
 
-import com.codeWithBishwash.scan_and_dine.enums.OrderType;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;

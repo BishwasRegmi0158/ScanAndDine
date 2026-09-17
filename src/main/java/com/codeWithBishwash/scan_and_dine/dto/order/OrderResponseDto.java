@@ -1,6 +1,9 @@
 package com.codeWithBishwash.scan_and_dine.dto.order;
 
-import com.codeWithBishwash.scan_and_dine.enums.*;
+import com.codeWithBishwash.scan_and_dine.enums.order.BillingStatus;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderSource;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderType;
 import lombok.*;
 
 import java.time.Instant;

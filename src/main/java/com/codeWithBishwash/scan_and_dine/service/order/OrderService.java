@@ -1,21 +1,34 @@
 package com.codeWithBishwash.scan_and_dine.service.order;
 
 import com.codeWithBishwash.scan_and_dine.dto.order.*;
-import com.codeWithBishwash.scan_and_dine.entity.*;
-import com.codeWithBishwash.scan_and_dine.enums.*;
+import com.codeWithBishwash.scan_and_dine.entity.menu.AddOnGroup;
+import com.codeWithBishwash.scan_and_dine.entity.menu.AddOnOption;
+import com.codeWithBishwash.scan_and_dine.entity.menu.MenuItem;
+import com.codeWithBishwash.scan_and_dine.entity.menu.MenuItemVariant;
+import com.codeWithBishwash.scan_and_dine.entity.order.Order;
+import com.codeWithBishwash.scan_and_dine.entity.order.OrderItem;
+import com.codeWithBishwash.scan_and_dine.entity.order.OrderStatusHistory;
+import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
+import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
+import com.codeWithBishwash.scan_and_dine.enums.order.KotKind;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderSource;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderType;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidOrderRequestException;
 import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
-import com.codeWithBishwash.scan_and_dine.mapper.OrderMapper;
-import com.codeWithBishwash.scan_and_dine.repository.*;
+import com.codeWithBishwash.scan_and_dine.mapper.order.OrderMapper;
+import com.codeWithBishwash.scan_and_dine.repository.menu.MenuItemRepository;
+import com.codeWithBishwash.scan_and_dine.repository.order.OrderRepository;
+import com.codeWithBishwash.scan_and_dine.repository.order.OrderStatusHistoryRepository;
+import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantRepository;
+import com.codeWithBishwash.scan_and_dine.repository.tableservice.RestaurantTableRepository;
 import com.codeWithBishwash.scan_and_dine.service.document.ReferenceGeneratorService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -30,7 +43,6 @@ public class OrderService {
     private final OrderMapper orderMapper;
     private final ReferenceGeneratorService referenceGeneratorService;
 
-    // ORD-01: creates a new order for staff, or merges into a still-mergeable dine-in order for the same table.
     @Transactional
     public OrderResponseDto createOrder(CreateOrderRequestDto dto, UUID restaurantId,
                                         OrderSource source, String changedBy) {
@@ -70,7 +82,6 @@ public class OrderService {
         return orderMapper.toResponseDto(saved, false);
     }
 
-    // BR-06: guest entry point — resolves/validates tableId against restaurantId, then delegates to createOrder().
     @Transactional
     public OrderResponseDto createGuestOrder(UUID restaurantId, CreateGuestOrderRequestDto guestDto) {
         RestaurantTable table = restaurantTableRepository.findById(guestDto.getTableId())
@@ -93,7 +104,6 @@ public class OrderService {
         return createOrder(dto, restaurantId, OrderSource.QR, "GUEST");
     }
 
-    // ORD-02/BR-02: explicitly adds items to a specific existing order, refusing once it's COMPLETED/CANCELLED.
     @Transactional
     public OrderResponseDto addItemsToOrder(UUID orderId, UUID restaurantId,
                                             List<OrderItemRequestDto> itemDtos, String changedBy) {
@@ -112,7 +122,6 @@ public class OrderService {
         return mergeIntoExistingOrder(order, itemDtos, restaurantId);
     }
 
-    // Shared merge logic: tags new items ADDON, batches them into the pending KOT payload, recalculates total.
     private OrderResponseDto mergeIntoExistingOrder(Order existingOrder, List<OrderItemRequestDto> itemDtos,
                                                     UUID restaurantId) {
         List<OrderItem> newItems = buildOrderItems(itemDtos, restaurantId, existingOrder, KotKind.ADDON);
@@ -126,7 +135,6 @@ public class OrderService {
         return orderMapper.toResponseDto(saved, true);
     }
 
-    // ORD-03: updates an order's status (also doubles as cancel via status:CANCELLED) and logs the transition.
     @Transactional
     public OrderResponseDto updateOrderStatus(UUID orderId, UUID restaurantId,
                                               OrderStatusUpdateRequestDto dto, String changedBy) {
@@ -151,7 +159,6 @@ public class OrderService {
         return orderMapper.toResponseDto(saved, false);
     }
 
-    // ORD-04: lists a restaurant's orders, optionally filtered by table and/or status.
     @Transactional(readOnly = true)
     public List<OrderResponseDto> getOrders(UUID restaurantId, UUID tableId, OrderStatus status) {
         List<Order> orders = orderRepository.findAll().stream()
@@ -167,7 +174,6 @@ public class OrderService {
 
     // ---- helpers ----
 
-    // Enforces orderType-specific required fields: tableId for DINE_IN, address/phone for DELIVERY.
     private void validateOrderTypeFields(CreateOrderRequestDto dto) {
         if (dto.getOrderType() == OrderType.DINE_IN && dto.getTableId() == null) {
             throw new InvalidOrderRequestException("tableId is required for a dine-in order");
@@ -179,7 +185,8 @@ public class OrderService {
         }
     }
 
-    // Resolves each requested menu item and snapshots its current name/price onto a new OrderItem.
+    // Resolves each requested menu item, validates/prices its variant + add-on selections,
+    // and snapshots name/variantName/selectedAddOns/price onto a new OrderItem.
     private List<OrderItem> buildOrderItems(List<OrderItemRequestDto> itemDtos, UUID restaurantId,
                                             Order order, KotKind kotKind) {
         return itemDtos.stream()
@@ -194,19 +201,86 @@ public class OrderService {
                         throw new InvalidOrderRequestException("Menu item is not available: " + menuItem.getName());
                     }
 
-                    return orderMapper.toItemEntity(itemDto, menuItem, order, kotKind);
+                    String variantName = null;
+                    long unitPrice;
+
+                    boolean hasVariants = menuItem.getVariants() != null && !menuItem.getVariants().isEmpty();
+                    if (hasVariants) {
+                        if (itemDto.getVariantId() == null) {
+                            throw new InvalidOrderRequestException(
+                                    "variantId is required for " + menuItem.getName());
+                        }
+                        MenuItemVariant variant = menuItem.getVariants().stream()
+                                .filter(v -> v.getId().equals(itemDto.getVariantId()))
+                                .findFirst()
+                                .orElseThrow(() -> new InvalidOrderRequestException(
+                                        "Selected variant does not belong to " + menuItem.getName()));
+                        variantName = variant.getName();
+                        unitPrice = variant.getPrice();
+                    } else {
+                        if (menuItem.getBasePrice() == null) {
+                            throw new InvalidOrderRequestException(
+                                    "Menu item has no price configured: " + menuItem.getName());
+                        }
+                        unitPrice = menuItem.getBasePrice();
+                    }
+
+                    List<String> selectedAddOnNames = new ArrayList<>();
+                    unitPrice += resolveAddOns(menuItem, itemDto, selectedAddOnNames);
+
+                    return orderMapper.toItemEntity(itemDto, menuItem, order, kotKind,
+                            variantName, selectedAddOnNames, unitPrice);
                 })
                 .collect(Collectors.toList());
     }
 
-    // Sums qty * snapshotted price across all items to get the order total.
+    // Validates required groups are satisfied, maxSelections isn't exceeded, every selected
+    // option actually belongs to this menu item — returns the total extra price of all selections.
+    private long resolveAddOns(MenuItem menuItem, OrderItemRequestDto itemDto, List<String> selectedAddOnNames) {
+        List<UUID> selectedOptionIds = itemDto.getSelectedAddOnOptionIds() != null
+                ? itemDto.getSelectedAddOnOptionIds() : List.of();
+
+        List<AddOnGroup> groups = menuItem.getAddOnGroups() != null ? menuItem.getAddOnGroups() : List.of();
+
+        Map<UUID, AddOnOption> allOptionsById = new HashMap<>();
+        groups.forEach(g -> g.getOptions().forEach(o -> allOptionsById.put(o.getId(), o)));
+
+        long extraTotal = 0L;
+        for (AddOnGroup group : groups) {
+            List<UUID> groupOptionIds = group.getOptions().stream().map(AddOnOption::getId).toList();
+            long selectedInGroup = selectedOptionIds.stream().filter(groupOptionIds::contains).count();
+
+            if (Boolean.TRUE.equals(group.getRequired()) && selectedInGroup == 0) {
+                throw new InvalidOrderRequestException(
+                        "\"" + group.getName() + "\" is required for " + menuItem.getName());
+            }
+            if (selectedInGroup > group.getMaxSelections()) {
+                throw new InvalidOrderRequestException(
+                        "Too many selections for \"" + group.getName() + "\" (max " + group.getMaxSelections() + ")");
+            }
+        }
+
+        for (UUID optionId : selectedOptionIds) {
+            AddOnOption option = allOptionsById.get(optionId);
+            if (option == null) {
+                throw new InvalidOrderRequestException(
+                        "Selected add-on option does not belong to " + menuItem.getName());
+            }
+            selectedAddOnNames.add(option.getName());
+            extraTotal += option.getExtraPrice();
+        }
+
+        return extraTotal;
+    }
+
+    // price on OrderItem is already the LINE TOTAL (unitPrice * qty, set by the mapper) —
+    // sum it directly, do not multiply by qty again here.
     private Long calculateTotal(List<OrderItem> items) {
         return items.stream()
-                .mapToLong(i -> i.getPrice() * i.getQty())
+                .mapToLong(OrderItem::getPrice)
                 .sum();
     }
 
-    // Writes one append-only status-transition row; fromStatus is null only on the order's first row.
     private void recordStatusChange(Order order, OrderStatus fromStatus, OrderStatus toStatus, String changedBy) {
         OrderStatusHistory history = OrderStatusHistory.builder()
                 .order(order)
@@ -217,7 +291,6 @@ public class OrderService {
         orderStatusHistoryRepository.save(history);
     }
 
-    // Generates this order's short reference (e.g. "A-007") via the shared ReferenceGeneratorService.
     private String generateOrderRef(UUID restaurantId) {
         Instant[] todayRange = referenceGeneratorService.todayRangeUtc();
         long countToday = orderRepository.countByRestaurant_IdAndPlacedAtBetween(
@@ -225,7 +298,6 @@ public class OrderService {
         return referenceGeneratorService.generateDailyRef("A", countToday);
     }
 
-    // Batches newly-added addon items into the pending KOT payload text, appending if one's already waiting.
     private String buildAddonPayload(Order order, List<OrderItem> newItems) {
         String summary = newItems.stream()
                 .map(i -> i.getQty() + "x " + i.getName())

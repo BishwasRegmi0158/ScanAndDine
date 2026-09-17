@@ -1,10 +1,10 @@
 package com.codeWithBishwash.scan_and_dine.service.auth;
 
-import com.codeWithBishwash.scan_and_dine.entity.RefreshToken;
-import com.codeWithBishwash.scan_and_dine.entity.RestaurantStaff;
-import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
+import com.codeWithBishwash.scan_and_dine.entity.auth.RefreshToken;
+import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantStaff;
+import com.codeWithBishwash.scan_and_dine.enums.restaurant.StaffStatus;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidTokenException;
-import com.codeWithBishwash.scan_and_dine.repository.RefreshTokenRepository;
+import com.codeWithBishwash.scan_and_dine.repository.auth.RefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

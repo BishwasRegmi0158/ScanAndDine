@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.dto.order;
 
-import com.codeWithBishwash.scan_and_dine.enums.OrderStatus;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 

@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.dto.staff;
 
-import com.codeWithBishwash.scan_and_dine.enums.StaffRole;
+import com.codeWithBishwash.scan_and_dine.enums.restaurant.StaffRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;

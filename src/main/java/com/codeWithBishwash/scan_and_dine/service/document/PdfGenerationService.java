@@ -1,7 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.service.document;
 
-import com.codeWithBishwash.scan_and_dine.entity.SaasInvoice;
-import com.codeWithBishwash.scan_and_dine.entity.Tenant;
+import com.codeWithBishwash.scan_and_dine.entity.tenant.SaasInvoice;
+import com.codeWithBishwash.scan_and_dine.entity.tenant.Tenant;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;

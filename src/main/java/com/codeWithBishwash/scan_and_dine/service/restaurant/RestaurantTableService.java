@@ -1,18 +1,18 @@
 package com.codeWithBishwash.scan_and_dine.service.restaurant;
 
 import com.codeWithBishwash.scan_and_dine.dto.table.*;
-import com.codeWithBishwash.scan_and_dine.entity.Floor;
-import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
-import com.codeWithBishwash.scan_and_dine.entity.RestaurantTable;
-import com.codeWithBishwash.scan_and_dine.enums.TableZone;
+import com.codeWithBishwash.scan_and_dine.entity.tableservice.Floor;
+import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
+import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
+import com.codeWithBishwash.scan_and_dine.enums.tableservice.TableZone;
 import com.codeWithBishwash.scan_and_dine.exception.DuplicateResourceException;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidStaffOperationException;
 import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
-import com.codeWithBishwash.scan_and_dine.mapper.RestaurantTableMapper;
-import com.codeWithBishwash.scan_and_dine.repository.FloorRepository;
-import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
-import com.codeWithBishwash.scan_and_dine.repository.RestaurantTableRepository;
-import com.codeWithBishwash.scan_and_dine.repository.TableAssignmentRepository;
+import com.codeWithBishwash.scan_and_dine.mapper.tableservice.RestaurantTableMapper;
+import com.codeWithBishwash.scan_and_dine.repository.tableservice.FloorRepository;
+import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantRepository;
+import com.codeWithBishwash.scan_and_dine.repository.tableservice.RestaurantTableRepository;
+import com.codeWithBishwash.scan_and_dine.repository.tableservice.TableAssignmentRepository;
 import com.codeWithBishwash.scan_and_dine.utils.TableQrGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;

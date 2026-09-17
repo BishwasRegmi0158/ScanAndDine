@@ -2,13 +2,13 @@ package com.codeWithBishwash.scan_and_dine.service.platform;
 
 import com.codeWithBishwash.scan_and_dine.dto.tenant.CreateTenantRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.tenant.TenantResponseDto;
-import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
-import com.codeWithBishwash.scan_and_dine.entity.Tenant;
-import com.codeWithBishwash.scan_and_dine.enums.TenantStatus;
+import com.codeWithBishwash.scan_and_dine.entity.auth.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.entity.tenant.Tenant;
+import com.codeWithBishwash.scan_and_dine.enums.tenant.TenantStatus;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidStaffOperationException;
 import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
-import com.codeWithBishwash.scan_and_dine.mapper.TenantMapper;
-import com.codeWithBishwash.scan_and_dine.repository.TenantRepository;
+import com.codeWithBishwash.scan_and_dine.mapper.tenant.TenantMapper;
+import com.codeWithBishwash.scan_and_dine.repository.tenant.TenantRepository;
 import com.codeWithBishwash.scan_and_dine.service.audit.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

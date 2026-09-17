@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.dto.subscription;
 
-import com.codeWithBishwash.scan_and_dine.enums.SubscriptionStatus;
+import com.codeWithBishwash.scan_and_dine.enums.tenant.SubscriptionStatus;
 import lombok.Builder;
 import lombok.Getter;
 

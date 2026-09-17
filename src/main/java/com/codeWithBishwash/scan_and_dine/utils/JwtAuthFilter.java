@@ -1,8 +1,8 @@
 package com.codeWithBishwash.scan_and_dine.utils;
 
 import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
-import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
-import com.codeWithBishwash.scan_and_dine.repository.SuperAdminRepository;
+import com.codeWithBishwash.scan_and_dine.entity.auth.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.repository.auth.SuperAdminRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

@@ -6,7 +6,7 @@ import com.codeWithBishwash.scan_and_dine.dto.table.CreateTableRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.table.TableResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.table.UpdateTableRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.table.UpdateTableStatusRequestDto;
-import com.codeWithBishwash.scan_and_dine.enums.TableZone;
+import com.codeWithBishwash.scan_and_dine.enums.tableservice.TableZone;
 import com.codeWithBishwash.scan_and_dine.service.restaurant.RestaurantTableService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

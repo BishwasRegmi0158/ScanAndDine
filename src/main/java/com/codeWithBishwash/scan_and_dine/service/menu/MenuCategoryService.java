@@ -3,20 +3,22 @@ package com.codeWithBishwash.scan_and_dine.service.menu;
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuCategoryRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuCategoryResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
-import com.codeWithBishwash.scan_and_dine.entity.MenuItem;
-import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
+import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
+import com.codeWithBishwash.scan_and_dine.entity.menu.MenuItem;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidStaffOperationException;
 import com.codeWithBishwash.scan_and_dine.exception.MenuValidationException;
 import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
-import com.codeWithBishwash.scan_and_dine.mapper.MenuCategoryMapper;
-import com.codeWithBishwash.scan_and_dine.repository.MenuCategoryRepository;
-import com.codeWithBishwash.scan_and_dine.repository.MenuItemRepository;
-import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
+import com.codeWithBishwash.scan_and_dine.mapper.menu.MenuCategoryMapper;
+import com.codeWithBishwash.scan_and_dine.repository.menu.MenuCategoryRepository;
+import com.codeWithBishwash.scan_and_dine.repository.menu.MenuItemRepository;
+import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -34,12 +36,11 @@ public class MenuCategoryService {
     public MenuCategoryResponseDto createCategory(UUID restaurantId, MenuCategoryRequestDto dto) {
         validateName(dto.getName(), true);
 
-
-        // " getReferenceById " its already decleared by the JpaRepository
+        MenuCategory parentCategory = resolveAndValidateParent(restaurantId, dto.getParentCategoryId());
 
         Restaurant restaurant = restaurantRepository.getReferenceById(restaurantId);
 
-        MenuCategory category = menuCategoryMapper.toEntity(dto, restaurant);
+        MenuCategory category = menuCategoryMapper.toEntity(dto, restaurant, parentCategory);
         MenuCategory saved = menuCategoryRepository.save(category);
 
         return buildResponse(saved);
@@ -69,7 +70,15 @@ public class MenuCategoryService {
             guardNotEmpty(category);
         }
 
-        menuCategoryMapper.updateEntity(category, dto);
+        MenuCategory resolvedParent = null;
+        if (dto.getParentCategoryId() != null) {
+            if (dto.getParentCategoryId().equals(category.getId())) {
+                throw new MenuValidationException("A category cannot be its own parent");
+            }
+            resolvedParent = resolveAndValidateParent(restaurantId, dto.getParentCategoryId());
+        }
+
+        menuCategoryMapper.updateEntity(category, dto, resolvedParent);
         MenuCategory saved = menuCategoryRepository.save(category);
 
         return buildResponse(saved);
@@ -86,8 +95,6 @@ public class MenuCategoryService {
         menuCategoryRepository.save(category);
     }
 
-    // Bulk-deactivates every active item under this category — the deliberate, visible
-
     @Transactional
     public int deactivateAllItemsInCategory(UUID restaurantId, UUID categoryId) {
         MenuCategory category = menuCategoryRepository.findByIdAndRestaurantId(categoryId, restaurantId)
@@ -101,10 +108,30 @@ public class MenuCategoryService {
         return activeItems.size();
     }
 
+    // Enforces the 2-level cap: a category can only become a child of a TOP-LEVEL category.
+    // Nesting under a category that already has a parent is rejected.
+    private MenuCategory resolveAndValidateParent(UUID restaurantId, UUID parentCategoryId) {
+        if (parentCategoryId == null) {
+            return null;
+        }
+        MenuCategory parent = menuCategoryRepository.findByIdAndRestaurantId(parentCategoryId, restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Parent category not found"));
+
+        if (parent.getParentCategory() != null) {
+            throw new MenuValidationException("Cannot nest a category under a subcategory — only 2 levels are allowed");
+        }
+        return parent;
+    }
+
+    // Blocks deactivation while the category still has active items OR active subcategories underneath
     private void guardNotEmpty(MenuCategory category) {
-        if (menuItemRepository.existsByCategoryIdAndActiveTrue(category.getId())) {
+        boolean hasActiveItems = menuItemRepository.existsByCategoryIdAndActiveTrue(category.getId());
+        boolean hasActiveSubCategories = category.getSubCategories() != null
+                && category.getSubCategories().stream().anyMatch(MenuCategory::getActive);
+
+        if (hasActiveItems || hasActiveSubCategories) {
             throw new InvalidStaffOperationException(
-                    "Cannot deactivate category \"" + category.getName() + "\" while it still has active items — reassign or deactivate them first"
+                    "Cannot deactivate category \"" + category.getName() + "\" while it still has active items or subcategories — reassign or deactivate them first"
             );
         }
     }
@@ -121,8 +148,18 @@ public class MenuCategoryService {
         }
     }
 
+    // Builds the response with REAL item counts at every level (category + each subcategory),
+    // instead of hardcoding 0 for nested subcategories.
     private MenuCategoryResponseDto buildResponse(MenuCategory category) {
-        long itemCount = menuItemRepository.countByCategoryIdAndActiveTrue(category.getId());
-        return menuCategoryMapper.toResponseDto(category, itemCount);
+        Map<UUID, Long> itemCounts = new HashMap<>();
+        itemCounts.put(category.getId(), menuItemRepository.countByCategoryIdAndActiveTrue(category.getId()));
+
+        if (category.getSubCategories() != null) {
+            category.getSubCategories().forEach(sub ->
+                    itemCounts.put(sub.getId(), menuItemRepository.countByCategoryIdAndActiveTrue(sub.getId())));
+        }
+
+        long itemCount = itemCounts.get(category.getId());
+        return menuCategoryMapper.toResponseDto(category, itemCount, itemCounts);
     }
 }

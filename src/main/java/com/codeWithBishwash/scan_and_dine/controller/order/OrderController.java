@@ -1,9 +1,10 @@
 package com.codeWithBishwash.scan_and_dine.controller.order;
 
 import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
+import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.order.*;
-import com.codeWithBishwash.scan_and_dine.enums.OrderSource;
-import com.codeWithBishwash.scan_and_dine.enums.OrderStatus;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderSource;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
 import com.codeWithBishwash.scan_and_dine.service.order.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,7 @@ public class OrderController {
 
     // ORD-01: staff creates an order for their own restaurant, identified via JWT.
     @PostMapping
-    public ResponseEntity<OrderResponseDto> createOrder(
+    public ResponseEntity<ApiResponseDto<OrderResponseDto>> createOrder(
             @Valid @RequestBody CreateOrderRequestDto dto,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
 
@@ -34,36 +35,38 @@ public class OrderController {
                 OrderSource.POS,
                 currentUser.getStaffId().toString()
         );
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponseDto.success("Order created successfully", response));
     }
 
     // ORD-02: explicitly adds items to an existing order; blocked once the order is COMPLETED or CANCELLED.
     @PostMapping("/{orderId}/items")
-    public ResponseEntity<OrderResponseDto> addItemsToOrder(
+    public ResponseEntity<ApiResponseDto<OrderResponseDto>> addItemsToOrder(
             @PathVariable UUID orderId,
             @Valid @RequestBody List<OrderItemRequestDto> items,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
 
         OrderResponseDto response = orderService.addItemsToOrder(
                 orderId, currentUser.getRestaurantId(), items, currentUser.getStaffId().toString());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponseDto.success("Items added successfully", response));
     }
 
     // ORD-04: lists orders for the authenticated staff's restaurant, optionally filtered by table/status.
     @GetMapping
-    public ResponseEntity<List<OrderResponseDto>> getOrders(
+    public ResponseEntity<ApiResponseDto<List<OrderResponseDto>>> getOrders(
             @AuthenticationPrincipal CustomUserDetails currentUser,
             @RequestParam(required = false) UUID tableId,
             @RequestParam(required = false) OrderStatus status) {
 
         List<OrderResponseDto> orders = orderService.getOrders(
                 currentUser.getRestaurantId(), tableId, status);
-        return ResponseEntity.ok(orders);
+        return ResponseEntity.ok(ApiResponseDto.success("Orders fetched successfully", orders));
     }
 
     // ORD-03: updates an order's status (confirm, progress, cancel) for the authenticated staff's restaurant.
     @PatchMapping("/{orderId}")
-    public ResponseEntity<OrderResponseDto> updateOrderStatus(
+    public ResponseEntity<ApiResponseDto<OrderResponseDto>> updateOrderStatus(
             @PathVariable UUID orderId,
             @Valid @RequestBody OrderStatusUpdateRequestDto dto,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
@@ -74,6 +77,6 @@ public class OrderController {
                 dto,
                 currentUser.getStaffId().toString()
         );
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponseDto.success("Order status updated successfully", response));
     }
 }

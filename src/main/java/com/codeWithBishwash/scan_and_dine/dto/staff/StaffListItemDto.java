@@ -1,7 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.dto.staff;
 
-import com.codeWithBishwash.scan_and_dine.enums.StaffRole;
-import com.codeWithBishwash.scan_and_dine.enums.StaffStatus;
+import com.codeWithBishwash.scan_and_dine.enums.restaurant.StaffRole;
+import com.codeWithBishwash.scan_and_dine.enums.restaurant.StaffStatus;
 import lombok.Builder;
 import lombok.Getter;
 

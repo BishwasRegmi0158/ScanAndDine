@@ -2,9 +2,9 @@ package com.codeWithBishwash.scan_and_dine.service.auth;
 
 import com.codeWithBishwash.scan_and_dine.dto.superAdmin.SuperAdminLoginRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.superAdmin.SuperAdminLoginResponseDto;
-import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.entity.auth.SuperAdmin;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidCredentialsException;
-import com.codeWithBishwash.scan_and_dine.repository.SuperAdminRepository;
+import com.codeWithBishwash.scan_and_dine.repository.auth.SuperAdminRepository;
 import com.codeWithBishwash.scan_and_dine.utils.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;

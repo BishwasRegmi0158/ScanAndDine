@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.config.ratelimit;
 
-import com.codeWithBishwash.scan_and_dine.enums.RateLimitKeyType;
+import com.codeWithBishwash.scan_and_dine.enums.auth.RateLimitKeyType;
 import com.codeWithBishwash.scan_and_dine.exception.TooManyRequestsException;
 import com.codeWithBishwash.scan_and_dine.utils.IpRequestUtil;
 import jakarta.servlet.http.HttpServletRequest;

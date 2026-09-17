@@ -1,9 +1,9 @@
 package com.codeWithBishwash.scan_and_dine.service.audit;
 
-import com.codeWithBishwash.scan_and_dine.entity.PlatformAuditLog;
-import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
-import com.codeWithBishwash.scan_and_dine.entity.Tenant;
-import com.codeWithBishwash.scan_and_dine.repository.PlatformAuditLogRepository;
+import com.codeWithBishwash.scan_and_dine.entity.audit.PlatformAuditLog;
+import com.codeWithBishwash.scan_and_dine.entity.auth.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.entity.tenant.Tenant;
+import com.codeWithBishwash.scan_and_dine.repository.audit.PlatformAuditLogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

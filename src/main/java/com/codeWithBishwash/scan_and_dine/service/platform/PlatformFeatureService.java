@@ -2,10 +2,10 @@ package com.codeWithBishwash.scan_and_dine.service.platform;
 
 import com.codeWithBishwash.scan_and_dine.dto.feature.CreatePlatformFeatureRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.feature.PlatformFeatureResponseDto;
-import com.codeWithBishwash.scan_and_dine.entity.PlatformFeature;
+import com.codeWithBishwash.scan_and_dine.entity.tenant.PlatformFeature;
 import com.codeWithBishwash.scan_and_dine.exception.DuplicateResourceException;
-import com.codeWithBishwash.scan_and_dine.mapper.PlatformFeatureMapper;
-import com.codeWithBishwash.scan_and_dine.repository.PlatformFeatureRepository;
+import com.codeWithBishwash.scan_and_dine.mapper.tenant.PlatformFeatureMapper;
+import com.codeWithBishwash.scan_and_dine.repository.tenant.PlatformFeatureRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;

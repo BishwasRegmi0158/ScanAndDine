@@ -3,7 +3,7 @@ package com.codeWithBishwash.scan_and_dine.controller.auth;
 import com.codeWithBishwash.scan_and_dine.dto.admin.ImpersonationRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.admin.ImpersonationResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
-import com.codeWithBishwash.scan_and_dine.entity.SuperAdmin;
+import com.codeWithBishwash.scan_and_dine.entity.auth.SuperAdmin;
 import com.codeWithBishwash.scan_and_dine.service.auth.ImpersonationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

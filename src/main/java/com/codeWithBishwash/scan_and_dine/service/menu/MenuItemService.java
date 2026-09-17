@@ -2,14 +2,14 @@ package com.codeWithBishwash.scan_and_dine.service.menu;
 
 import com.codeWithBishwash.scan_and_dine.dto.menu.*;
 import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
-import com.codeWithBishwash.scan_and_dine.entity.MenuItem;
-import com.codeWithBishwash.scan_and_dine.entity.Restaurant;
+import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
+import com.codeWithBishwash.scan_and_dine.entity.menu.MenuItem;
 import com.codeWithBishwash.scan_and_dine.exception.MenuValidationException;
 import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
-import com.codeWithBishwash.scan_and_dine.mapper.MenuItemMapper;
-import com.codeWithBishwash.scan_and_dine.repository.MenuCategoryRepository;
-import com.codeWithBishwash.scan_and_dine.repository.MenuItemRepository;
-import com.codeWithBishwash.scan_and_dine.repository.RestaurantRepository;
+import com.codeWithBishwash.scan_and_dine.mapper.menu.MenuItemMapper;
+import com.codeWithBishwash.scan_and_dine.repository.menu.MenuCategoryRepository;
+import com.codeWithBishwash.scan_and_dine.repository.menu.MenuItemRepository;
+import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +31,8 @@ public class MenuItemService {
     @Transactional
     public MenuItemResponseDto createItem(UUID restaurantId, MenuItemRequestDto dto) {
         validateName(dto.getName(), true);
-        validatePrice(dto.getPrice(), true);
+        boolean hasVariants = dto.getVariants() != null && !dto.getVariants().isEmpty();
+        validateBasePrice(dto.getBasePrice(), hasVariants);
 
         if (dto.getCategoryId() == null) {
             throw new MenuValidationException("categoryId is required");
@@ -73,8 +74,17 @@ public class MenuItemService {
         if (dto.getName() != null) {
             validateName(dto.getName(), false);
         }
-        if (dto.getPrice() != null) {
-            validatePrice(dto.getPrice(), false);
+
+        // Determine effective variant state AFTER this update: incoming list if provided,
+        // otherwise whatever the item already has — so basePrice rules stay correct either way.
+        boolean effectiveHasVariants = dto.getVariants() != null
+                ? !dto.getVariants().isEmpty()
+                : (item.getVariants() != null && !item.getVariants().isEmpty());
+
+        if (dto.getBasePrice() != null) {
+            validateBasePrice(dto.getBasePrice(), effectiveHasVariants);
+        } else if (!effectiveHasVariants && item.getBasePrice() == null) {
+            throw new MenuValidationException("basePrice is required when the item has no variants");
         }
 
         MenuCategory newCategory = null;
@@ -98,7 +108,7 @@ public class MenuItemService {
         menuItemRepository.save(item);
     }
 
-    // new: KITCHEN's action
+    // KITCHEN's action
     @Transactional
     public MenuItemResponseDto reportOutOfStock(UUID restaurantId, UUID itemId, UUID reportingStaffId) {
         MenuItem item = menuItemRepository.findByIdAndRestaurantId(itemId, restaurantId)
@@ -112,7 +122,7 @@ public class MenuItemService {
         return menuItemMapper.toResponseDto(saved);
     }
 
-    // new: STORE_KEEPER's alert list
+    // STORE_KEEPER's alert list
     public List<LowStockAlertResponseDto> listLowStockAlerts(UUID restaurantId) {
         List<MenuItem> flagged = menuItemRepository
                 .findByRestaurantIdAndLowStockFlaggedAtIsNotNullOrderByLowStockFlaggedAtAsc(restaurantId);
@@ -166,11 +176,12 @@ public class MenuItemService {
                 }
             }
 
-            // price
-            if (dto.getPrice() == null) {
-                errors.put(prefix + ".price", "Price is required");
-            } else if (dto.getPrice() < 0) {
-                errors.put(prefix + ".price", "Price must be zero or greater");
+            // basePrice — required only when the item has no variants
+            boolean hasVariants = dto.getVariants() != null && !dto.getVariants().isEmpty();
+            if (!hasVariants && dto.getBasePrice() == null) {
+                errors.put(prefix + ".basePrice", "basePrice is required when the item has no variants");
+            } else if (dto.getBasePrice() != null && dto.getBasePrice() < 0) {
+                errors.put(prefix + ".basePrice", "basePrice must be zero or greater");
             }
 
             // categoryId — resolved once per unique id, cached, reused for the save step below
@@ -213,15 +224,17 @@ public class MenuItemService {
         }
     }
 
-    private void validatePrice(Long price, boolean required) {
-        if (price == null) {
-            if (required) throw new MenuValidationException("Price is required");
+    // basePrice is required only when the item has no variants — priced-by-variant items
+    // (e.g. Half/Full plate) legitimately have no flat basePrice.
+    private void validateBasePrice(Long basePrice, boolean hasVariants) {
+        if (basePrice == null) {
+            if (!hasVariants) {
+                throw new MenuValidationException("basePrice is required when the item has no variants");
+            }
             return;
         }
-        if (price < 0) {
-            throw new MenuValidationException("Price must be zero or greater");
+        if (basePrice < 0) {
+            throw new MenuValidationException("basePrice must be zero or greater");
         }
     }
-
-
 }
