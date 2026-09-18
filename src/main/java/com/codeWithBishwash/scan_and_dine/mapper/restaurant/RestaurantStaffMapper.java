@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class RestaurantStaffMapper {
 
-    // DTO -> Entity (used during registration, before saving)
     public RestaurantStaff toOwnerEntity(RegisterRestaurantRequestDto dto, Restaurant restaurant, String encodedPassword) {
         return RestaurantStaff.builder()
                 .restaurant(restaurant)
@@ -27,17 +26,15 @@ public class RestaurantStaffMapper {
                 .build();
     }
 
-    // Entity -> DTO (used in the registration response)
     public RegisterRestaurantResponseDto toResponseDto(RestaurantStaff staff) {
-        return new RegisterRestaurantResponseDto(
-                staff.getRestaurant().getId(),
-                staff.getId(),
-                staff.getEmail(),
-                staff.getRole().name()
-        );
+        return RegisterRestaurantResponseDto.builder()
+                .restaurantId(staff.getRestaurant().getId())
+                .staffId(staff.getId())
+                .email(staff.getEmail())
+                .role(staff.getRole().name())
+                .build();
     }
 
-    // Entity -> DTO (used in the invite-staff response)
     public InviteStaffResponseDto toInviteStaffResponseDto(RestaurantStaff staff) {
         return InviteStaffResponseDto.builder()
                 .staffId(staff.getId())
@@ -47,7 +44,6 @@ public class RestaurantStaffMapper {
                 .build();
     }
 
-    // Entity -> DTO (used in the login response)
     public LoginResponseDto toLoginResponseDto(RestaurantStaff staff, String token, String refreshToken) {
         return LoginResponseDto.builder()
                 .token(token)
@@ -58,7 +54,7 @@ public class RestaurantStaffMapper {
                 .role(staff.getRole())
                 .build();
     }
-    // DTO -> Entity (used during staff invite, before saving)
+
     public RestaurantStaff toInviteEntity(InviteStaffRequestDto dto, Restaurant restaurant) {
         return RestaurantStaff.builder()
                 .email(dto.getEmail())
@@ -68,7 +64,7 @@ public class RestaurantStaffMapper {
                 .password(null)
                 .build();
     }
-    // Entity -> DTO (used in the list-staff response)
+
     public StaffListItemDto toStaffListItemDto(RestaurantStaff staff) {
         return StaffListItemDto.builder()
                 .id(staff.getId())

@@ -2,21 +2,20 @@ package com.codeWithBishwash.scan_and_dine.service.document;
 
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 
 @Service
 public class ReferenceGeneratorService {
 
+    private static final ZoneId RESTAURANT_ZONE = ZoneId.of("Asia/Kathmandu");
 
-    public Instant[] todayRangeUtc() {
-        Instant startOfDay = LocalDate.now(ZoneOffset.UTC).atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant endOfDay = startOfDay.plusSeconds(86400);
-        return new Instant[]{startOfDay, endOfDay};
+    public LocalDate today() {
+        return LocalDate.now(RESTAURANT_ZONE);
     }
 
-    public String generateDailyRef(String prefix, long countToday) {
-        return String.format("%s-%03d", prefix, countToday + 1);
+    // count is already the post-increment value — no +1 here.
+    public String generateDailyRef(String prefix, long count) {
+        return String.format("%s-%03d", prefix, count);
     }
 }

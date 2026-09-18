@@ -2,7 +2,9 @@ package com.codeWithBishwash.scan_and_dine.repository.order;
 
 import com.codeWithBishwash.scan_and_dine.entity.order.Order;
 import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -17,22 +19,30 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     Optional<Order> findByOrderRef(String orderRef);
 
-    // Addon-merge check: finds a table's order that can still accept new items
     @Query("SELECT o FROM Order o WHERE o.table.id = :tableId " +
-            "AND o.status NOT IN (com.codeWithBishwash.scan_and_dine.enums.OrderStatus.COMPLETED, " +
-            "com.codeWithBishwash.scan_and_dine.enums.OrderStatus.CANCELLED)")
+            "AND o.status NOT IN (com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus.COMPLETED, " +
+            "com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus.CANCELLED)")
     Optional<Order> findMergeableOrderForTable(@Param("tableId") UUID tableId);
 
-    // Fetch order with eagerly loaded items to prevent N+1 queries when building OrderResponseDto
     @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.items WHERE o.id = :orderId")
     Optional<Order> findByIdWithItems(@Param("orderId") UUID orderId);
 
-    // Active order streams for staff/KDS dashboards filtered by specific statuses
     List<Order> findByRestaurantIdAndStatusInOrderByPlacedAtDesc(UUID restaurantId, List<OrderStatus> statuses);
 
-    // Orders waiting for mid-session add-on items to be printed or dispatched to kitchen
     List<Order> findByRestaurantIdAndPendingAddonKotTrue(UUID restaurantId);
 
-    // Used by ReferenceGeneratorService to number today's orders per restaurant
     long countByRestaurant_IdAndPlacedAtBetween(UUID restaurantId, Instant start, Instant end);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id")
+    Optional<Order> findByIdForUpdate(@Param("id") UUID id);
+
+    @Query("SELECT o FROM Order o WHERE o.restaurant.id = :restaurantId " +
+            "AND (:tableId IS NULL OR o.table.id = :tableId) " +
+            "AND (:status IS NULL OR o.status = :status) " +
+            "ORDER BY o.placedAt DESC")
+    List<Order> findByRestaurantIdAndTableIdAndStatus(
+            @Param("restaurantId") UUID restaurantId,
+            @Param("tableId") UUID tableId,
+            @Param("status") OrderStatus status);
 }

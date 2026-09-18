@@ -1,12 +1,13 @@
 package com.codeWithBishwash.scan_and_dine.entity.restaurant;
+
 import com.codeWithBishwash.scan_and_dine.enums.restaurant.ThermalPaperSize;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.UUID;
-
 
 @Entity
 @Table(name = "restaurant_settings")
@@ -44,6 +45,25 @@ public class RestaurantSettings {
     @Column(name = "thermal_paper_size", nullable = false, length = 10)
     @Builder.Default
     private ThermalPaperSize thermalPaperSize = ThermalPaperSize.MM_80;
+
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
+    @Column(name = "geofence_radius_meters")
+    @Builder.Default
+    private Integer geofenceRadiusMeters = 150;
+
+    // --- Daily Operating Hours (Applies Everyday) ---
+    @Column(name = "open_time", nullable = false)
+    @Builder.Default
+    private LocalTime openTime = LocalTime.of(6, 0); // Default 6:00 AM
+
+    @Column(name = "close_time", nullable = false)
+    @Builder.Default
+    private LocalTime closeTime = LocalTime.of(22, 0); // Default 10:00 PM
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

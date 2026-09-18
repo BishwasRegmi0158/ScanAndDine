@@ -4,8 +4,8 @@ import com.codeWithBishwash.scan_and_dine.dto.table.CreateTableRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.table.TableQrResolveResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.table.TableResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.table.UpdateTableRequestDto;
-import com.codeWithBishwash.scan_and_dine.entity.tableservice.Floor;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
+import com.codeWithBishwash.scan_and_dine.entity.tableservice.Floor;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.TableStatus;
 import org.springframework.stereotype.Component;
@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class RestaurantTableMapper {
 
-    // DTO -> Entity (used during table creation, before saving)
     public RestaurantTable toEntity(CreateTableRequestDto dto, Restaurant restaurant, Floor floor, String qrToken, String qrCodeUrl) {
         return RestaurantTable.builder()
                 .restaurant(restaurant)
@@ -30,13 +29,12 @@ public class RestaurantTableMapper {
                 .build();
     }
 
-    // Entity -> DTO (used in create/get responses)
     public TableResponseDto toResponseDto(RestaurantTable table) {
         return TableResponseDto.builder()
                 .id(table.getId())
                 .tableNumber(table.getTableNumber())
-                .floorId(table.getFloor().getId())
-                .floorName(table.getFloor().getName())
+                .floorId(table.getFloor() != null ? table.getFloor().getId() : null)
+                .floorName(table.getFloor() != null ? table.getFloor().getName() : null)
                 .zone(table.getZone())
                 .status(table.getStatus())
                 .capacity(table.getCapacity())
@@ -46,7 +44,6 @@ public class RestaurantTableMapper {
                 .isActive(table.getIsActive())
                 .build();
     }
-
 
     public void updateEntity(RestaurantTable table, UpdateTableRequestDto dto, Floor floor) {
         if (floor != null) {
@@ -74,8 +71,8 @@ public class RestaurantTableMapper {
                 .tableId(table.getId())
                 .tableNumber(table.getTableNumber())
                 .zone(table.getZone())
-                .restaurantId(table.getRestaurant().getId())
-                .restaurantName(table.getRestaurant().getName())
+                .restaurantId(table.getRestaurant() != null ? table.getRestaurant().getId() : null)
+                .restaurantName(table.getRestaurant() != null ? table.getRestaurant().getName() : null)
                 .status(table.getStatus())
                 .build();
     }

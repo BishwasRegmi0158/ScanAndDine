@@ -14,12 +14,11 @@ public class PublicTableController {
 
     private final RestaurantTableService restaurantTableService;
 
-    @GetMapping("/qr/{token}")
-    public ResponseEntity<ApiResponseDto<TableQrResolveResponseDto>> resolveByQrToken(
-            @PathVariable String token) {
+    @GetMapping("/qr/{qrToken}")
+    public ResponseEntity<ApiResponseDto<TableQrResolveResponseDto>> resolveQrToken(
+            @PathVariable String qrToken) {
 
-        TableQrResolveResponseDto response = restaurantTableService.resolveByQrToken(token);
-
+        TableQrResolveResponseDto response = restaurantTableService.resolveByQrToken(qrToken);
         return ResponseEntity.ok(ApiResponseDto.success("Table resolved successfully", response));
     }
 }

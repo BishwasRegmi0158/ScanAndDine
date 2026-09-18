@@ -67,6 +67,8 @@ public class OrderMapper {
                 .note(order.getNote())
                 .labels(order.getLabels())
                 .cancellationReason(order.getCancellationReason())
+                .locationStatus(order.getLocationStatus())
+                .distanceFromRestaurantMeters(order.getDistanceFromRestaurantMeters())
                 .kotCode(order.getKotCode())
                 .pendingAddonKot(order.getPendingAddonKot())
                 .printed(order.getPrinted())

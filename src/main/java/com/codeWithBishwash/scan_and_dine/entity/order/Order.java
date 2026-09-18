@@ -2,10 +2,7 @@ package com.codeWithBishwash.scan_and_dine.entity.order;
 
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
-import com.codeWithBishwash.scan_and_dine.enums.order.BillingStatus;
-import com.codeWithBishwash.scan_and_dine.enums.order.OrderSource;
-import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
-import com.codeWithBishwash.scan_and_dine.enums.order.OrderType;
+import com.codeWithBishwash.scan_and_dine.enums.order.*;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -116,6 +113,14 @@ public class Order {
     @OneToMany(mappedBy = "order", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<OrderItem> items = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "location_status", length = 10)
+    private LocationStatus locationStatus;
+
+    // Rounded distance in meters from the restaurant. Never the guest's raw coordinates.
+    @Column(name = "distance_from_restaurant_meters")
+    private Integer distanceFromRestaurantMeters;
 
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
