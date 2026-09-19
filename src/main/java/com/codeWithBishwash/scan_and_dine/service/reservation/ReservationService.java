@@ -44,6 +44,7 @@ public class ReservationService {
     private final RestaurantSettingsRepository settingsRepository;
     private final ReservationMapper reservationMapper;
 
+    // Returns every active table with a flag showing whether it's already reserved in the given time window.
     @Transactional(readOnly = true)
     public List<TableAvailabilityDto> getTableAvailability(UUID restaurantId, LocalDateTime startTime, LocalDateTime endTime) {
         List<RestaurantTable> tables = restaurantTableRepository.findByRestaurantIdAndIsActiveTrue(restaurantId);
@@ -62,6 +63,7 @@ public class ReservationService {
                 .build()).toList();
     }
 
+    // Validates operating hours and conflicts, then creates a reservation (auto-confirmed if staff-entered).
     @Transactional
     public ReservationResponseDto createReservation(UUID restaurantId, CreateReservationRequestDto dto,
                                                     ReservationSource source, RestaurantStaff actingStaff) {
@@ -106,7 +108,7 @@ public class ReservationService {
 
         Reservation reservation = reservationMapper.toEntity(dto, restaurant, table, floor, source);
 
-        // STAFF-created reservations are immediately "confirmed by" whoever entered them
+        // Staff-entered reservations skip the pending-approval step since a staff member is already vouching for them.
         if (source == ReservationSource.STAFF && actingStaff != null) {
             reservation.setApprovedByStaff(actingStaff);
             reservation.setApprovedAt(LocalDateTime.now());
@@ -115,6 +117,7 @@ public class ReservationService {
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
+    // Checks the new reservation's table/floor/zone against every existing reservation that overlaps its time window.
     private void validateConflicts(UUID restaurantId, CreateReservationRequestDto dto,
                                    RestaurantTable targetTable, Floor targetFloor) {
         List<Reservation> existing = reservationRepository.findOverlappingReservations(
@@ -135,6 +138,7 @@ public class ReservationService {
         }
     }
 
+    // Moves a PENDING reservation to CONFIRMED and records which staff member approved it.
     @Transactional
     public ReservationResponseDto approveReservation(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
@@ -147,6 +151,7 @@ public class ReservationService {
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
+    // Moves a PENDING reservation to CANCELLED (as a rejection) and records which staff member rejected it.
     @Transactional
     public ReservationResponseDto rejectReservation(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
@@ -160,6 +165,7 @@ public class ReservationService {
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
+    // Moves a CONFIRMED reservation to SEATED and marks its table OCCUPIED.
     @Transactional
     public ReservationResponseDto seatGuest(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
@@ -177,6 +183,7 @@ public class ReservationService {
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
+    // Moves a SEATED reservation to COMPLETED and frees its table.
     @Transactional
     public ReservationResponseDto completeReservation(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
@@ -190,6 +197,7 @@ public class ReservationService {
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
+    // Cancels a reservation at any point before it's COMPLETED or already CANCELLED, and frees its table.
     @Transactional
     public ReservationResponseDto cancelReservation(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
@@ -207,6 +215,7 @@ public class ReservationService {
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
+    // Manual override: frees a reservation's table immediately, regardless of its current status.
     @Transactional
     public ReservationResponseDto markTableAvailable(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
@@ -218,6 +227,7 @@ public class ReservationService {
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
+    // Sets a reservation's linked table back to AVAILABLE, if it has one.
     private void freeTable(Reservation reservation) {
         if (reservation.getTable() != null) {
             reservation.getTable().setStatus(TableStatus.AVAILABLE);
@@ -225,6 +235,7 @@ public class ReservationService {
         }
     }
 
+    // Throws if the reservation isn't currently in the status required for the requested action.
     private void requireStatus(Reservation reservation, ReservationStatus required, String action) {
         if (reservation.getStatus() != required) {
             throw new InvalidReservationStateException(
@@ -233,6 +244,7 @@ public class ReservationService {
         }
     }
 
+    // Fetches a reservation by id or throws if it doesn't exist.
     private Reservation getReservation(UUID reservationId) {
         return reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));

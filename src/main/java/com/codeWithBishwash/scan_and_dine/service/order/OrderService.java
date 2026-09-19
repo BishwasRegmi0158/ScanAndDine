@@ -26,6 +26,8 @@ import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantSettin
 import com.codeWithBishwash.scan_and_dine.repository.tableservice.RestaurantTableRepository;
 import com.codeWithBishwash.scan_and_dine.service.document.ReferenceGeneratorService;
 import com.codeWithBishwash.scan_and_dine.utils.GeoDistanceCalculator;
+import com.codeWithBishwash.scan_and_dine.websocket.OrderBroadcastService;
+import com.codeWithBishwash.scan_and_dine.websocket.TableBroadcastService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,15 +50,27 @@ public class OrderService {
     private final DailyOrderCounterRepository dailyOrderCounterRepository;
     private final RestaurantSettingsRepository restaurantSettingsRepository;
     private final GeoDistanceCalculator geoDistanceCalculator;
+    private final OrderBroadcastService orderBroadcastService;
+    private final TableBroadcastService tableBroadcastService;
 
-    // Overloaded helper method for staff POS orders created without GPS coordinates.
+    // Fixed workflow rule: which OrderStatus values are legal to move to from each current status.
+    private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_TRANSITIONS = Map.of(
+            OrderStatus.OPEN,       Set.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
+            OrderStatus.CONFIRMED,  Set.of(OrderStatus.PREPARING, OrderStatus.CANCELLED),
+            OrderStatus.PREPARING,  Set.of(OrderStatus.READY, OrderStatus.CANCELLED),
+            OrderStatus.READY,      Set.of(OrderStatus.COMPLETED),
+            OrderStatus.COMPLETED,  Set.of(),
+            OrderStatus.CANCELLED,  Set.of()
+    );
+
+    // Convenience overload for staff POS orders that have no GPS coordinates to evaluate.
     @Transactional
     public OrderResponseDto createOrder(CreateOrderRequestDto dto, UUID restaurantId,
                                         OrderSource source, String changedBy) {
         return createOrder(dto, restaurantId, source, changedBy, LocationStatus.UNKNOWN, null);
     }
 
-    // Creates a new order, validates restaurant and table details, updates table status to OCCUPIED, and handles order merging if active orders exist.
+    // Creates a new order (or merges into an existing open one for the same table), then broadcasts it to the kitchen.
     @Transactional
     public OrderResponseDto createOrder(CreateOrderRequestDto dto, UUID restaurantId,
                                         OrderSource source, String changedBy,
@@ -79,6 +93,7 @@ public class OrderService {
             if (table.getStatus() != TableStatus.OCCUPIED) {
                 table.setStatus(TableStatus.OCCUPIED);
                 restaurantTableRepository.save(table);
+                tableBroadcastService.broadcastTableStatus(table);
             }
 
             Optional<Order> mergeableOrder = orderRepository.findMergeableOrderForTable(table.getId());
@@ -102,10 +117,13 @@ public class OrderService {
 
         recordStatusChange(saved, null, OrderStatus.OPEN, changedBy);
 
+        // TODO: trigger initial KOT print here once PrinterService exists
+        orderBroadcastService.broadcastNewOrder(saved);
+
         return orderMapper.toResponseDto(saved, false);
     }
 
-    // Processes guest QR code scans by resolving the table token, checking GPS geofencing distance, and placing the order.
+    // Resolves a guest's table via their scanned qrToken (never a client-supplied tableId), checks GPS geofencing, then places the order.
     @Transactional
     public OrderResponseDto createGuestOrder(UUID restaurantId, CreateGuestOrderRequestDto guestDto) {
         RestaurantTable table = restaurantTableRepository.findByQrToken(guestDto.getQrToken())
@@ -144,7 +162,7 @@ public class OrderService {
         return createOrder(dto, restaurantId, OrderSource.QR, "GUEST", locationStatus, distanceMeters);
     }
 
-    // Allows staff or guests to add additional items to an active order unless it is already COMPLETED or CANCELLED.
+    // Adds items to an already-active order (blocked if it's COMPLETED or CANCELLED), delegating to the merge logic.
     @Transactional
     public OrderResponseDto addItemsToOrder(UUID orderId, UUID restaurantId,
                                             List<OrderItemRequestDto> itemDtos, String changedBy) {
@@ -163,7 +181,7 @@ public class OrderService {
         return mergeIntoExistingOrder(order, itemDtos, restaurantId, LocationStatus.UNKNOWN, null);
     }
 
-    // Appends new items to an active order, updates location flags if scanned remotely, and recalculates total price.
+    // Appends new items to an existing order, recalculates its total, builds a separate addon KOT payload, and broadcasts just the new items.
     private OrderResponseDto mergeIntoExistingOrder(Order existingOrder,
                                                     List<OrderItemRequestDto> itemDtos,
                                                     UUID restaurantId,
@@ -188,10 +206,14 @@ public class OrderService {
         existingOrder.setPendingAddonKotPayload(buildAddonPayload(existingOrder, newItems));
 
         Order saved = orderRepository.save(existingOrder);
+
+        // TODO: trigger addon KOT print here once PrinterService exists
+        orderBroadcastService.broadcastAddonOrder(saved, newItems);
+
         return orderMapper.toResponseDto(saved, true);
     }
 
-    // Updates order workflow status (e.g., IN_PROGRESS, COMPLETED) and automatically frees the table when closed.
+    // Validates the requested status transition, applies it, frees the table if the order is now closed, and broadcasts the change.
     @Transactional
     public OrderResponseDto updateOrderStatus(UUID orderId, UUID restaurantId,
                                               OrderStatusUpdateRequestDto dto, String changedBy) {
@@ -203,16 +225,30 @@ public class OrderService {
         }
 
         OrderStatus fromStatus = order.getStatus();
-        order.setStatus(dto.getStatus());
+        OrderStatus toStatus = dto.getStatus();
 
-        if (dto.getStatus() == OrderStatus.CANCELLED) {
+        // Enforces valid order state transitions and mandates a reason when cancelling an order.
+        if (!ALLOWED_TRANSITIONS.getOrDefault(fromStatus, Set.of()).contains(toStatus)) {
+            throw new InvalidOrderRequestException(
+                    "Cannot change order status from " + fromStatus + " to " + toStatus);
+        }
+        if (toStatus == OrderStatus.CANCELLED &&
+                (dto.getCancellationReason() == null || dto.getCancellationReason().isBlank())) {
+            throw new InvalidOrderRequestException("cancellationReason is required when cancelling an order");
+        }
+
+        order.setStatus(toStatus);
+
+        if (toStatus == OrderStatus.CANCELLED) {
             order.setCancellationReason(dto.getCancellationReason());
         }
 
         Order saved = orderRepository.save(order);
 
+        orderBroadcastService.broadcastOrderStatusChange(saved, fromStatus, toStatus);
+
         if (order.getTable() != null &&
-                (dto.getStatus() == OrderStatus.COMPLETED || dto.getStatus() == OrderStatus.CANCELLED)) {
+                (toStatus == OrderStatus.COMPLETED || toStatus == OrderStatus.CANCELLED)) {
 
             boolean hasOtherActiveOrders = orderRepository.findMergeableOrderForTable(order.getTable().getId())
                     .filter(o -> !o.getId().equals(order.getId()))
@@ -222,15 +258,18 @@ public class OrderService {
                 RestaurantTable table = order.getTable();
                 table.setStatus(TableStatus.AVAILABLE);
                 restaurantTableRepository.save(table);
+                tableBroadcastService.broadcastTableStatus(table);
             }
         }
 
-        recordStatusChange(saved, fromStatus, dto.getStatus(), changedBy);
+        recordStatusChange(saved, fromStatus, toStatus, changedBy);
+
+        // TODO: if printing on status change becomes needed later (e.g. re-print on READY), hook PrinterService here
 
         return orderMapper.toResponseDto(saved, false);
     }
 
-    // Retrieves filtered lists of orders for a restaurant, optionally narrowed down by table ID or status.
+    // Fetches orders for a restaurant, optionally filtered by table and/or status.
     @Transactional(readOnly = true)
     public List<OrderResponseDto> getOrders(UUID restaurantId, UUID tableId, OrderStatus status) {
         List<Order> orders = orderRepository.findByRestaurantIdAndTableIdAndStatus(restaurantId, tableId, status);
@@ -240,7 +279,7 @@ public class OrderService {
                 .collect(Collectors.toList());
     }
 
-    // Ensures mandatory input fields exist based on whether the order is DINE_IN or DELIVERY.
+    // Checks that DINE_IN orders have a table and DELIVERY orders have an address + phone before anything is persisted.
     private void validateOrderTypeFields(CreateOrderRequestDto dto) {
         if (dto.getOrderType() == OrderType.DINE_IN && dto.getTableId() == null) {
             throw new InvalidOrderRequestException("tableId is required for a dine-in order");
@@ -252,7 +291,7 @@ public class OrderService {
         }
     }
 
-    // Converts item request DTOs into persistent entities while fetching real-time menu prices, variants, and add-ons.
+    // Converts requested item DTOs into OrderItem entities, pulling live prices/variants/add-ons from the menu.
     private List<OrderItem> buildOrderItems(List<OrderItemRequestDto> itemDtos, UUID restaurantId,
                                             Order order, KotKind kotKind) {
         return itemDtos.stream()
@@ -300,7 +339,7 @@ public class OrderService {
                 .collect(Collectors.toList());
     }
 
-    // Validates add-on selection rules (min/max/required) and calculates total extra cost for selected options.
+    // Validates add-on group rules (required/min/max) and sums the extra cost of the selected options.
     private long resolveAddOns(MenuItem menuItem, OrderItemRequestDto itemDto, List<String> selectedAddOnNames) {
         List<UUID> selectedOptionIds = itemDto.getSelectedAddOnOptionIds() != null
                 ? itemDto.getSelectedAddOnOptionIds() : List.of();
@@ -338,14 +377,14 @@ public class OrderService {
         return extraTotal;
     }
 
-    // Calculates the combined sum of all order item line totals.
+    // Sums the price of every item on the order to produce the order's total.
     private Long calculateTotal(List<OrderItem> items) {
         return items.stream()
                 .mapToLong(OrderItem::getPrice)
                 .sum();
     }
 
-    // Creates an immutable audit entry in the status history table whenever an order changes state.
+    // Writes an immutable audit row every time an order's status changes (including its very first OPEN entry).
     private void recordStatusChange(Order order, OrderStatus fromStatus, OrderStatus toStatus, String changedBy) {
         OrderStatusHistory history = OrderStatusHistory.builder()
                 .order(order)
@@ -356,7 +395,7 @@ public class OrderService {
         orderStatusHistoryRepository.save(history);
     }
 
-    // Generates a daily sequential reference string (e.g., A-001) using a thread-safe database counter.
+    // Generates a concurrency-safe daily sequential order reference (e.g. "A-001") using a row-locked counter.
     private String generateOrderRef(UUID restaurantId) {
         LocalDate today = referenceGeneratorService.today();
 
@@ -372,7 +411,7 @@ public class OrderService {
         return referenceGeneratorService.generateDailyRef("A", counter.getCurrentCount());
     }
 
-    // Formats a readable text summary of newly added items for kitchen order ticket (KOT) processing.
+    // Builds a readable "2x Burger, 1x Coke" text summary of newly added items, appending to any pending KOT payload.
     private String buildAddonPayload(Order order, List<OrderItem> newItems) {
         String summary = newItems.stream()
                 .map(i -> i.getQty() + "x " + i.getName())
