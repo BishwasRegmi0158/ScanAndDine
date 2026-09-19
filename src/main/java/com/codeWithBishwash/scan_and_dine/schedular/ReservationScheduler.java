@@ -19,31 +19,33 @@ import java.util.List;
 @Slf4j
 public class ReservationScheduler {
 
+    private static final int NO_SHOW_GRACE_MINUTES = 30;
+
     private final ReservationRepository reservationRepository;
     private final RestaurantTableRepository tableRepository;
 
-    // Checks every 2 minutes
+    // Runs every 2 minutes
     @Scheduled(fixedRate = 120000)
     @Transactional
-    public void autoReleaseFinishedReservations() {
-        LocalDateTime now = LocalDateTime.now();
+    public void autoCancelNoShows() {
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(NO_SHOW_GRACE_MINUTES);
 
-        // Find seated reservations whose reserved end time has elapsed
-        List<Reservation> finishedSeated = reservationRepository.findByStatusAndEndTimeBefore(
-                ReservationStatus.SEATED, now);
+        List<Reservation> noShows = reservationRepository.findByStatusInAndStartTimeBefore(
+                List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED), cutoff);
 
-        for (Reservation res : finishedSeated) {
-            res.setStatus(ReservationStatus.COMPLETED);
+        for (Reservation res : noShows) {
+            res.setStatus(ReservationStatus.NO_SHOW);
 
-            // Free table back to AVAILABLE
             if (res.getTable() != null) {
                 res.getTable().setStatus(TableStatus.AVAILABLE);
                 tableRepository.save(res.getTable());
             }
-            log.info("Auto-completed reservation {} and restored table {}",
-                    res.getId(), res.getTable() != null ? res.getTable().getTableNumber() : "N/A");
+
+            log.info("Auto-cancelled no-show reservation {} (startTime {}), table {} freed",
+                    res.getId(), res.getStartTime(),
+                    res.getTable() != null ? res.getTable().getTableNumber() : "N/A");
         }
 
-        reservationRepository.saveAll(finishedSeated);
+        reservationRepository.saveAll(noShows);
     }
 }

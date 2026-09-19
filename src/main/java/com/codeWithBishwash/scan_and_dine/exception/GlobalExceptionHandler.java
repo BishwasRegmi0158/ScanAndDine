@@ -161,4 +161,18 @@ public class GlobalExceptionHandler {
         ExceptionResponseDto response = new ExceptionResponseDto(LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), ex.getMessage(), request.getRequestURI(), null);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
+    @ExceptionHandler(InvalidReservationStateException.class)
+    public ResponseEntity<ExceptionResponseDto> handleInvalidReservationState(
+            InvalidReservationStateException ex, HttpServletRequest request) {
+
+        ExceptionResponseDto response = new ExceptionResponseDto(
+                LocalDateTime.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
 }

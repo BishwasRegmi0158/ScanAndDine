@@ -4,6 +4,7 @@ import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.reservation.CreateReservationRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.reservation.ReservationResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.reservation.TableAvailabilityDto;
+import com.codeWithBishwash.scan_and_dine.enums.reservation.ReservationSource;
 import com.codeWithBishwash.scan_and_dine.service.reservation.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +39,8 @@ public class PublicReservationController {
             @PathVariable UUID restaurantId,
             @Valid @RequestBody CreateReservationRequestDto dto) {
 
-        ReservationResponseDto response = reservationService.createReservation(restaurantId, dto);
+        ReservationResponseDto response =
+                reservationService.createReservation(restaurantId, dto, ReservationSource.ONLINE, null);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponseDto.success("Reservation request submitted successfully. Awaiting staff approval.", response));
     }

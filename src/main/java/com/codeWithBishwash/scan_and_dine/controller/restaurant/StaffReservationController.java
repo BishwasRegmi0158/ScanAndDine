@@ -1,44 +1,78 @@
 package com.codeWithBishwash.scan_and_dine.controller.restaurant;
 
+import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.reservation.CreateReservationRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.reservation.ReservationResponseDto;
+import com.codeWithBishwash.scan_and_dine.enums.reservation.ReservationSource;
 import com.codeWithBishwash.scan_and_dine.service.reservation.ReservationService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/staff/restaurants/{restaurantId}/reservations")
+@RequestMapping("/api/staff/restaurants/{restaurantId}/reservations")
 @RequiredArgsConstructor
 public class StaffReservationController {
 
     private final ReservationService reservationService;
 
-    @PatchMapping("/{reservationId}/approve")
-    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> approve(@PathVariable UUID reservationId) {
-        ReservationResponseDto response = reservationService.approveReservation(reservationId);
-        return ResponseEntity.ok(ApiResponseDto.success("Reservation approved", response));
+    @PostMapping
+    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> createReservation(
+            @PathVariable UUID restaurantId,
+            @Valid @RequestBody CreateReservationRequestDto dto,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        ReservationResponseDto response = reservationService.createReservation(
+                restaurantId, dto, ReservationSource.STAFF, userDetails.getStaff());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponseDto.success("Reservation created and confirmed", response));
     }
 
-    @PatchMapping("/{reservationId}/reject")
-    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> reject(@PathVariable UUID reservationId) {
-        ReservationResponseDto response = reservationService.rejectReservation(reservationId);
-        return ResponseEntity.ok(ApiResponseDto.success("Reservation rejected", response));
+    @PatchMapping("/{id}/approve")
+    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> approve(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(ApiResponseDto.success("Reservation approved",
+                reservationService.approveReservation(id, userDetails.getStaff())));
     }
 
-    @PatchMapping("/{reservationId}/seat")
-    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> seatGuest(@PathVariable UUID reservationId) {
-        ReservationResponseDto response = reservationService.seatGuest(reservationId);
-        return ResponseEntity.ok(ApiResponseDto.success("Guest seated successfully", response));
+    @PatchMapping("/{id}/reject")
+    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> reject(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(ApiResponseDto.success("Reservation rejected",
+                reservationService.rejectReservation(id, userDetails.getStaff())));
     }
 
-    @PatchMapping("/{reservationId}/extend")
-    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> extendStay(
-            @PathVariable UUID reservationId,
-            @RequestParam int minutes) {
-        ReservationResponseDto response = reservationService.extendStay(reservationId, minutes);
-        return ResponseEntity.ok(ApiResponseDto.success("Reservation stay extended", response));
+    @PatchMapping("/{id}/seat")
+    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> seat(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(ApiResponseDto.success("Guest seated successfully",
+                reservationService.seatGuest(id, userDetails.getStaff())));
+    }
+
+    @PatchMapping("/{id}/complete")
+    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> complete(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(ApiResponseDto.success("Reservation completed",
+                reservationService.completeReservation(id, userDetails.getStaff())));
+    }
+
+    @PatchMapping("/{id}/cancel")
+    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> cancel(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(ApiResponseDto.success("Reservation cancelled",
+                reservationService.cancelReservation(id, userDetails.getStaff())));
+    }
+
+    @PatchMapping("/{id}/free-table")
+    public ResponseEntity<ApiResponseDto<ReservationResponseDto>> freeTable(
+            @PathVariable UUID id, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(ApiResponseDto.success("Table marked available",
+                reservationService.markTableAvailable(id, userDetails.getStaff())));
     }
 }

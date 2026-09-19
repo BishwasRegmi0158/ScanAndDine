@@ -6,12 +6,15 @@ import com.codeWithBishwash.scan_and_dine.dto.reservation.TableAvailabilityDto;
 import com.codeWithBishwash.scan_and_dine.entity.reservation.Reservation;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantSettings;
+import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantStaff;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.Floor;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
 import com.codeWithBishwash.scan_and_dine.enums.reservation.ReservationScope;
+import com.codeWithBishwash.scan_and_dine.enums.reservation.ReservationSource;
 import com.codeWithBishwash.scan_and_dine.enums.reservation.ReservationStatus;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.TableStatus;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidOrderRequestException;
+import com.codeWithBishwash.scan_and_dine.exception.InvalidReservationStateException;
 import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
 import com.codeWithBishwash.scan_and_dine.mapper.reservation.ReservationMapper;
 import com.codeWithBishwash.scan_and_dine.repository.reservation.ReservationRepository;
@@ -41,10 +44,10 @@ public class ReservationService {
     private final RestaurantSettingsRepository settingsRepository;
     private final ReservationMapper reservationMapper;
 
-    // --- 1. Check Table Availability for Slot ---
     @Transactional(readOnly = true)
     public List<TableAvailabilityDto> getTableAvailability(UUID restaurantId, LocalDateTime startTime, LocalDateTime endTime) {
-        List<RestaurantTable> tables = restaurantTableRepository.findByRestaurantIdAndIsActiveTrue(restaurantId);        List<Reservation> overlapping = reservationRepository.findOverlappingReservations(restaurantId, startTime, endTime);
+        List<RestaurantTable> tables = restaurantTableRepository.findByRestaurantIdAndIsActiveTrue(restaurantId);
+        List<Reservation> overlapping = reservationRepository.findOverlappingReservations(restaurantId, startTime, endTime);
 
         Set<UUID> reservedTableIds = overlapping.stream()
                 .filter(res -> res.getTable() != null)
@@ -59,9 +62,9 @@ public class ReservationService {
                 .build()).toList();
     }
 
-    // --- 2. Create Reservation Request ---
     @Transactional
-    public ReservationResponseDto createReservation(UUID restaurantId, CreateReservationRequestDto dto) {
+    public ReservationResponseDto createReservation(UUID restaurantId, CreateReservationRequestDto dto,
+                                                    ReservationSource source, RestaurantStaff actingStaff) {
         Restaurant restaurant = restaurantRepository.findById(restaurantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Restaurant not found"));
 
@@ -69,7 +72,6 @@ public class ReservationService {
             throw new InvalidOrderRequestException("endTime must be after startTime");
         }
 
-        // Validate Restaurant Operating Hours
         RestaurantSettings settings = settingsRepository.findById(restaurantId).orElse(null);
         LocalTime openTime = settings != null ? settings.getOpenTime() : LocalTime.of(6, 0);
         LocalTime closeTime = settings != null ? settings.getCloseTime() : LocalTime.of(22, 0);
@@ -82,7 +84,6 @@ public class ReservationService {
                     String.format("Restaurant is closed. Operating hours are %s to %s", openTime, closeTime));
         }
 
-        // Target Resolution
         RestaurantTable table = null;
         Floor floor = null;
 
@@ -95,15 +96,22 @@ public class ReservationService {
             if (dto.getFloorId() == null) throw new InvalidOrderRequestException("floorId is required");
             floor = floorRepository.findByIdAndRestaurantId(dto.getFloorId(), restaurantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Floor not found"));
-        } else if (dto.getScope() == ReservationScope.ZONE && dto.getZone() == null) {
-            throw new InvalidOrderRequestException("zone is required");
+        } else if (dto.getScope() == ReservationScope.ZONE) {
+            if (dto.getZone() == null) throw new InvalidOrderRequestException("zone is required");
+        } else {
+            throw new InvalidOrderRequestException("Unsupported reservation scope");
         }
 
-        // Conflict Check
         validateConflicts(restaurantId, dto, table, floor);
 
-        // Save as PENDING (Staff must manually approve)
-        Reservation reservation = reservationMapper.toEntity(dto, restaurant, table, floor);
+        Reservation reservation = reservationMapper.toEntity(dto, restaurant, table, floor, source);
+
+        // STAFF-created reservations are immediately "confirmed by" whoever entered them
+        if (source == ReservationSource.STAFF && actingStaff != null) {
+            reservation.setApprovedByStaff(actingStaff);
+            reservation.setApprovedAt(LocalDateTime.now());
+        }
+
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
@@ -127,25 +135,39 @@ public class ReservationService {
         }
     }
 
-    // --- 3. Manual Staff Actions ---
     @Transactional
-    public ReservationResponseDto approveReservation(UUID reservationId) {
+    public ReservationResponseDto approveReservation(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
+        requireStatus(reservation, ReservationStatus.PENDING, "approve");
+
         reservation.setStatus(ReservationStatus.CONFIRMED);
+        reservation.setApprovedByStaff(actingStaff);
+        reservation.setApprovedAt(LocalDateTime.now());
+
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
     @Transactional
-    public ReservationResponseDto rejectReservation(UUID reservationId) {
+    public ReservationResponseDto rejectReservation(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
+        requireStatus(reservation, ReservationStatus.PENDING, "reject");
+
         reservation.setStatus(ReservationStatus.CANCELLED);
+        reservation.setRejectedByStaff(actingStaff);
+        reservation.setRejectedAt(LocalDateTime.now());
+        freeTable(reservation);
+
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
     }
 
     @Transactional
-    public ReservationResponseDto seatGuest(UUID reservationId) {
+    public ReservationResponseDto seatGuest(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
+        requireStatus(reservation, ReservationStatus.CONFIRMED, "seat");
+
         reservation.setStatus(ReservationStatus.SEATED);
+        reservation.setSeatedByStaff(actingStaff);
+        reservation.setSeatedAt(LocalDateTime.now());
 
         if (reservation.getTable() != null) {
             reservation.getTable().setStatus(TableStatus.OCCUPIED);
@@ -156,19 +178,59 @@ public class ReservationService {
     }
 
     @Transactional
-    public ReservationResponseDto extendStay(UUID reservationId, int extraMinutes) {
+    public ReservationResponseDto completeReservation(UUID reservationId, RestaurantStaff actingStaff) {
         Reservation reservation = getReservation(reservationId);
-        LocalDateTime newEndTime = reservation.getEndTime().plusMinutes(extraMinutes);
+        requireStatus(reservation, ReservationStatus.SEATED, "complete");
 
-        // Validate closing time constraint
-        RestaurantSettings settings = settingsRepository.findById(reservation.getRestaurant().getId()).orElse(null);
-        LocalTime closeTime = settings != null ? settings.getCloseTime() : LocalTime.of(22, 0);
-        if (newEndTime.toLocalTime().isAfter(closeTime)) {
-            throw new InvalidOrderRequestException("Cannot extend past closing time: " + closeTime);
+        reservation.setStatus(ReservationStatus.COMPLETED);
+        reservation.setCompletedByStaff(actingStaff);
+        reservation.setCompletedAt(LocalDateTime.now());
+        freeTable(reservation);
+
+        return reservationMapper.toResponseDto(reservationRepository.save(reservation));
+    }
+
+    @Transactional
+    public ReservationResponseDto cancelReservation(UUID reservationId, RestaurantStaff actingStaff) {
+        Reservation reservation = getReservation(reservationId);
+
+        if (reservation.getStatus() == ReservationStatus.COMPLETED
+                || reservation.getStatus() == ReservationStatus.CANCELLED) {
+            throw new InvalidReservationStateException("Reservation is already " + reservation.getStatus());
         }
 
-        reservation.setEndTime(newEndTime);
+        reservation.setStatus(ReservationStatus.CANCELLED);
+        reservation.setCancelledByStaff(actingStaff);
+        reservation.setCancelledAt(LocalDateTime.now());
+        freeTable(reservation);
+
         return reservationMapper.toResponseDto(reservationRepository.save(reservation));
+    }
+
+    @Transactional
+    public ReservationResponseDto markTableAvailable(UUID reservationId, RestaurantStaff actingStaff) {
+        Reservation reservation = getReservation(reservationId);
+
+        reservation.setCancelledByStaff(actingStaff);
+        reservation.setCancelledAt(LocalDateTime.now());
+        freeTable(reservation);
+
+        return reservationMapper.toResponseDto(reservationRepository.save(reservation));
+    }
+
+    private void freeTable(Reservation reservation) {
+        if (reservation.getTable() != null) {
+            reservation.getTable().setStatus(TableStatus.AVAILABLE);
+            restaurantTableRepository.save(reservation.getTable());
+        }
+    }
+
+    private void requireStatus(Reservation reservation, ReservationStatus required, String action) {
+        if (reservation.getStatus() != required) {
+            throw new InvalidReservationStateException(
+                    String.format("Cannot %s a reservation with status %s (expected %s)",
+                            action, reservation.getStatus(), required));
+        }
     }
 
     private Reservation getReservation(UUID reservationId) {

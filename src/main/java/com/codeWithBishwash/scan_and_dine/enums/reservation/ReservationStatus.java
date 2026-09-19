@@ -6,5 +6,5 @@ public enum ReservationStatus {
     SEATED,      // Customer arrived; table automatically marked OCCUPIED
     COMPLETED,   // Customer left; table automatically marked AVAILABLE
     CANCELLED,
-    NO_SHOW
+    NO_SHOW   // Auto-set by scheduler if unseated 30+ min past startTime
 }

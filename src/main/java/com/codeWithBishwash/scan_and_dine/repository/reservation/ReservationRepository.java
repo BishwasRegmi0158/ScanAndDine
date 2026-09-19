@@ -23,6 +23,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
             @Param("endTime") LocalDateTime endTime
     );
 
-    // Used by background scheduler to find expired seated reservations
-    List<Reservation> findByStatusAndEndTimeBefore(ReservationStatus status, LocalDateTime now);
+    // Used by scheduler: reservations never seated, past the no-show grace period
+    List<Reservation> findByStatusInAndStartTimeBefore(
+            List<ReservationStatus> statuses, LocalDateTime cutoff);
 }
