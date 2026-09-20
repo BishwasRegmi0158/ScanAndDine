@@ -5,6 +5,7 @@ import com.codeWithBishwash.scan_and_dine.entity.order.Order;
 import com.codeWithBishwash.scan_and_dine.entity.order.OrderItem;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
 import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
+import com.codeWithBishwash.scan_and_dine.enums.restaurant.PrepStation;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -12,14 +13,16 @@ import java.util.List;
 @Component
 public class WebSocketMessageMapper {
 
-    // Builds the kitchen-facing envelope (order + table context + item list) for NEW or ADDON events.
-    public KitchenOrderMessage toKitchenOrderMessage(Order order, String eventType, List<OrderItem> items) {
-        return KitchenOrderMessage.builder()
+    // Builds a single station's ticket envelope (order/table context + only that station's items).
+    public StationTicketMessageDto toStationTicketMessage(Order order, String eventType,
+                                                          PrepStation station, List<OrderItem> stationItems) {
+        return StationTicketMessageDto.builder()
                 .orderId(order.getId())
                 .orderRef(order.getOrderRef())
-                .tableLabel(order.getTable() != null ? order.getTable().getLabel() : null)
+                .tableLabel(order.getTable() != null ? order.getTable().getTableNumber() : null)
                 .eventType(eventType)
-                .items(items.stream().map(this::toKitchenItemDto).toList())
+                .station(station)
+                .items(stationItems.stream().map(this::toKitchenItemDto).toList())
                 .build();
     }
 
@@ -35,8 +38,8 @@ public class WebSocketMessageMapper {
     }
 
     // Builds a single item's kitchen-status update message.
-    public KitchenItemStatusMessage toKitchenItemStatusMessage(OrderItem item) {
-        return KitchenItemStatusMessage.builder()
+    public KitchenItemStatusMessageDto toKitchenItemStatusMessage(OrderItem item) {
+        return KitchenItemStatusMessageDto.builder()
                 .orderId(item.getOrder().getId())
                 .orderItemId(item.getId())
                 .itemName(item.getName())
@@ -45,19 +48,19 @@ public class WebSocketMessageMapper {
     }
 
     // Builds an order-level status-change message.
-    public OrderStatusMessage toOrderStatusMessage(Order order, OrderStatus from, OrderStatus to) {
-        return OrderStatusMessage.builder()
+    public OrderStatusMessageDto toOrderStatusMessage(Order order, OrderStatus from, OrderStatus to) {
+        return OrderStatusMessageDto.builder()
                 .orderId(order.getId())
                 .orderRef(order.getOrderRef())
-                .tableLabel(order.getTable() != null ? order.getTable().getLabel() : null)
+                .tableLabel(order.getTable() != null ? order.getTable().getTableNumber() : null)
                 .fromStatus(from)
                 .toStatus(to)
                 .build();
     }
 
     // Builds a table status-change message.
-    public TableStatusMessage toTableStatusMessage(RestaurantTable table) {
-        return TableStatusMessage.builder()
+    public TableStatusMessageDto toTableStatusMessage(RestaurantTable table) {
+        return TableStatusMessageDto.builder()
                 .tableId(table.getId())
                 .tableNumber(table.getTableNumber())
                 .floorLabel(table.getFloor() != null ? table.getFloor().getName() : null)

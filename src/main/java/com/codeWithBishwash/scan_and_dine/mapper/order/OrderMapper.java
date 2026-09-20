@@ -54,7 +54,7 @@ public class OrderMapper {
                 .orderRef(order.getOrderRef())
                 .restaurantId(order.getRestaurant().getId())
                 .tableId(table != null ? table.getId() : null)
-                .tableLabel(table != null ? table.getLabel() : null)
+                .tableLabel(table != null ? table.getTableNumber() : null)
                 .floorLabel(table != null && table.getFloor() != null
                         ? table.getFloor().getName() : null)
                 .orderType(order.getOrderType())

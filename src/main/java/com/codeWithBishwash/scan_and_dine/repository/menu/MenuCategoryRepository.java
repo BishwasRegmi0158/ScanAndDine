@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.repository.menu;
 
-import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
+import com.codeWithBishwash.scan_and_dine.entity.menu.MenuCategory;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

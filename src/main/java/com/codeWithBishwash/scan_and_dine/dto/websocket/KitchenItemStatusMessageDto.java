@@ -5,7 +5,7 @@ import lombok.*;
 import java.util.UUID;
 
 @Getter @Builder @AllArgsConstructor
-public class KitchenItemStatusMessage {
+public class KitchenItemStatusMessageDto {
     private UUID orderId;
     private UUID orderItemId;
     private String itemName;

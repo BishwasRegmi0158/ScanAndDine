@@ -15,6 +15,7 @@ import com.codeWithBishwash.scan_and_dine.repository.tableservice.FloorRepositor
 import com.codeWithBishwash.scan_and_dine.repository.tableservice.RestaurantTableRepository;
 import com.codeWithBishwash.scan_and_dine.repository.tableservice.TableAssignmentRepository;
 import com.codeWithBishwash.scan_and_dine.utils.TableQrGenerator;
+import com.codeWithBishwash.scan_and_dine.websocket.TableBroadcastService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,7 @@ public class RestaurantTableService {
     private final TableAssignmentRepository tableAssignmentRepository;
     private final FloorRepository floorRepository;
     private final OrderRepository orderRepository;
+    private final TableBroadcastService tableBroadcastService;
 
     @Transactional
     public TableResponseDto createTable(UUID restaurantId, CreateTableRequestDto dto) {
@@ -110,6 +112,8 @@ public class RestaurantTableService {
 
         table.setStatus(dto.getStatus());
         RestaurantTable saved = restaurantTableRepository.save(table);
+
+        tableBroadcastService.broadcastTableStatus(saved);
 
         return restaurantTableMapper.toResponseDto(saved);
     }

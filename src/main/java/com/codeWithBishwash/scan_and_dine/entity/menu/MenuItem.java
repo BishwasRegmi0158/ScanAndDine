@@ -1,6 +1,4 @@
 package com.codeWithBishwash.scan_and_dine.entity.menu;
-
-import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import jakarta.persistence.*;
 import lombok.*;

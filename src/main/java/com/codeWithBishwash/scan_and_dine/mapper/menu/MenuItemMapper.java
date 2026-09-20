@@ -1,7 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.mapper.menu;
 
 import com.codeWithBishwash.scan_and_dine.dto.menu.*;
-import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.menu.*;
 import org.springframework.stereotype.Component;

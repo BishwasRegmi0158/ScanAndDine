@@ -1,7 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.service.menu;
 
 import com.codeWithBishwash.scan_and_dine.dto.menu.*;
-import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
+import com.codeWithBishwash.scan_and_dine.entity.menu.MenuCategory;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.menu.MenuItem;
 import com.codeWithBishwash.scan_and_dine.exception.MenuValidationException;

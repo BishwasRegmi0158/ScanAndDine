@@ -5,7 +5,7 @@ import lombok.*;
 import java.util.UUID;
 
 @Getter @Builder @AllArgsConstructor
-public class TableStatusMessage {
+public class TableStatusMessageDto {
     private UUID tableId;
     private String tableNumber;
     private String floorLabel;

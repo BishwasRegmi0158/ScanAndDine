@@ -1,6 +1,7 @@
-package com.codeWithBishwash.scan_and_dine.entity;
+package com.codeWithBishwash.scan_and_dine.entity.menu;
 
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
+import com.codeWithBishwash.scan_and_dine.enums.restaurant.PrepStation;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -44,6 +45,10 @@ public class MenuCategory {
     @Column(nullable = false)
     @Builder.Default
     private Boolean active = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "prep_station", nullable = false)
+    private PrepStation prepStation;
 
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;

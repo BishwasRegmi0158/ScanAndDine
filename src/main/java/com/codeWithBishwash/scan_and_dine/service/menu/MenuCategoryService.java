@@ -2,7 +2,7 @@ package com.codeWithBishwash.scan_and_dine.service.menu;
 
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuCategoryRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuCategoryResponseDto;
-import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
+import com.codeWithBishwash.scan_and_dine.entity.menu.MenuCategory;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.menu.MenuItem;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidStaffOperationException;
@@ -63,6 +63,16 @@ public class MenuCategoryService {
 
         if (dto.getName() != null) {
             validateName(dto.getName(), false);
+        }
+
+        // Blocks changing prepStation while the category still has active items —
+        // prevents silently rerouting live kitchen/bar tickets to a different station.
+        if (dto.getPrepStation() != null && !dto.getPrepStation().equals(category.getPrepStation())) {
+            boolean hasActiveItemsForStation = menuItemRepository.existsByCategoryIdAndActiveTrue(category.getId());
+            if (hasActiveItemsForStation) {
+                throw new InvalidStaffOperationException(
+                        "Cannot change prepStation for \"" + category.getName() + "\" while it still has active items — deactivate them first");
+            }
         }
 
         boolean deactivating = Boolean.FALSE.equals(dto.getActive()) && Boolean.TRUE.equals(category.getActive());

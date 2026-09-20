@@ -247,6 +247,11 @@ public class OrderService {
 
         orderBroadcastService.broadcastOrderStatusChange(saved, fromStatus, toStatus);
 
+        // Notifies every station that had items on this order so they stop prepping a dead ticket.
+        if (toStatus == OrderStatus.CANCELLED) {
+            orderBroadcastService.broadcastOrderCancelledToStations(saved);
+        }
+
         if (order.getTable() != null &&
                 (toStatus == OrderStatus.COMPLETED || toStatus == OrderStatus.CANCELLED)) {
 

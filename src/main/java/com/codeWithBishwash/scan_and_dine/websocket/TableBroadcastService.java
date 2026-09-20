@@ -13,10 +13,9 @@ public class TableBroadcastService {
     private final SimpMessagingTemplate messagingTemplate;
     private final WebSocketMessageMapper messageMapper;
 
-    // Sends a table's current status to that restaurant's tables topic.
     public void broadcastTableStatus(RestaurantTable table) {
         messagingTemplate.convertAndSend(
-                "/topic/restaurants/" + table.getRestaurant().getId() + "/tables",
+                "/topic/restaurant/" + table.getRestaurant().getId() + "/tables",
                 messageMapper.toTableStatusMessage(table)
         );
     }

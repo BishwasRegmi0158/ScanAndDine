@@ -2,7 +2,7 @@ package com.codeWithBishwash.scan_and_dine.mapper.menu;
 
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuCategoryRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuCategoryResponseDto;
-import com.codeWithBishwash.scan_and_dine.entity.MenuCategory;
+import com.codeWithBishwash.scan_and_dine.entity.menu.MenuCategory;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import org.springframework.stereotype.Component;
 
@@ -18,11 +18,11 @@ public class MenuCategoryMapper {
                 .restaurant(restaurant)
                 .parentCategory(parentCategory)
                 .name(dto.getName().trim())
+                .prepStation(dto.getPrepStation())
                 .sortOrder(dto.getSortOrder() != null ? dto.getSortOrder() : 1)
                 .active(true)
                 .build();
     }
-
 
     public void updateEntity(MenuCategory category, MenuCategoryRequestDto dto, MenuCategory resolvedParent) {
         if (dto.getParentCategoryId() != null) {
@@ -30,6 +30,9 @@ public class MenuCategoryMapper {
         }
         if (dto.getName() != null) {
             category.setName(dto.getName().trim());
+        }
+        if (dto.getPrepStation() != null) {
+            category.setPrepStation(dto.getPrepStation());
         }
         if (dto.getSortOrder() != null) {
             category.setSortOrder(dto.getSortOrder());

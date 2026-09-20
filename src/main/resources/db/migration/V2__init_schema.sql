@@ -1,0 +1,2 @@
+ALTER TABLE menu_categories ADD COLUMN prep_station VARCHAR(20) NOT NULL DEFAULT 'KITCHEN';
+ALTER TABLE menu_categories ALTER COLUMN prep_station DROP DEFAULT;
