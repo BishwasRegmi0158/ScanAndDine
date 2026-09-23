@@ -16,4 +16,5 @@ public class OrderStatusUpdateRequestDto {
 
     // Only meaningful when status == CANCELLED; ignored otherwise.
     private String cancellationReason;
+    private Boolean staffApproved;
 }

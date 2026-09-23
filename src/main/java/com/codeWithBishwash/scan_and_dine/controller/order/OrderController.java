@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,6 +25,7 @@ public class OrderController {
     private final OrderService orderService;
 
     // ORD-01: staff creates an order for their own restaurant, identified via JWT.
+    @PreAuthorize("hasAnyAuthority('OWNER','MANAGER','WAITER','KITCHEN')")
     @PostMapping
     public ResponseEntity<ApiResponseDto<OrderResponseDto>> createOrder(
             @Valid @RequestBody CreateOrderRequestDto dto,
@@ -41,6 +43,7 @@ public class OrderController {
     }
 
     // ORD-02: explicitly adds items to an existing order; blocked once the order is COMPLETED or CANCELLED.
+    @PreAuthorize("hasAnyAuthority('OWNER','MANAGER','WAITER','KITCHEN')")
     @PostMapping("/{orderId}/items")
     public ResponseEntity<ApiResponseDto<OrderResponseDto>> addItemsToOrder(
             @PathVariable UUID orderId,
@@ -53,6 +56,7 @@ public class OrderController {
     }
 
     // ORD-04: lists orders for the authenticated staff's restaurant, optionally filtered by table/status.
+
     @GetMapping
     public ResponseEntity<ApiResponseDto<List<OrderResponseDto>>> getOrders(
             @AuthenticationPrincipal CustomUserDetails currentUser,
@@ -65,6 +69,7 @@ public class OrderController {
     }
 
     // ORD-03: updates an order's status (confirm, progress, cancel) for the authenticated staff's restaurant.
+    @PreAuthorize("hasAnyAuthority('OWNER','MANAGER','WAITER','KITCHEN')")
     @PatchMapping("/{orderId}")
     public ResponseEntity<ApiResponseDto<OrderResponseDto>> updateOrderStatus(
             @PathVariable UUID orderId,
@@ -75,8 +80,24 @@ public class OrderController {
                 orderId,
                 currentUser.getRestaurantId(),
                 dto,
-                currentUser.getStaffId().toString()
+                currentUser.getStaffId().toString(),
+                currentUser.getStaff().getRole()
         );
         return ResponseEntity.ok(ApiResponseDto.success("Order status updated successfully", response));
+    }
+
+    // ORD-05: updates a single item's kitchen status (progress or cancel) within an order.
+    @PreAuthorize("hasAnyAuthority('OWNER','MANAGER','WAITER','KITCHEN')")
+    @PatchMapping("/{orderId}/items/{itemId}")
+    public ResponseEntity<ApiResponseDto<OrderResponseDto>> updateItemStatus(
+            @PathVariable UUID orderId,
+            @PathVariable UUID itemId,
+            @Valid @RequestBody OrderItemStatusUpdateRequestDto dto,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+
+        OrderResponseDto response = orderService.updateItemStatus(
+                orderId, itemId, currentUser.getRestaurantId(), dto,
+                currentUser.getStaffId().toString(), currentUser.getStaff().getRole());
+        return ResponseEntity.ok(ApiResponseDto.success("Item status updated successfully", response));
     }
 }

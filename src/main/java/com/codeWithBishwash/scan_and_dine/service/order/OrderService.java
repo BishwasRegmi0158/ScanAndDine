@@ -13,6 +13,7 @@ import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantSettings;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
 import com.codeWithBishwash.scan_and_dine.enums.order.*;
+import com.codeWithBishwash.scan_and_dine.enums.restaurant.StaffRole;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.TableStatus;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidOrderRequestException;
 import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
@@ -65,6 +66,16 @@ public class OrderService {
             OrderStatus.CANCELLED,  Set.of()
     );
 
+    private static final Map<KitchenStatus, Set<KitchenStatus>> ITEM_TRANSITIONS = Map.of(
+            KitchenStatus.QUEUED,    Set.of(KitchenStatus.PREPARING, KitchenStatus.CANCELLED),
+            KitchenStatus.PREPARING, Set.of(KitchenStatus.READY, KitchenStatus.CANCELLED),
+            KitchenStatus.READY,     Set.of(KitchenStatus.CANCELLED),
+            KitchenStatus.CANCELLED, Set.of()
+    );
+    // Roles allowed to override the staff-approval gate when cancelling something already in progress/done.
+    private static final Set<StaffRole> APPROVAL_ROLES = Set.of(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.WAITER,
+            StaffRole.KITCHEN);
+
     // Convenience overload for staff POS orders that have no GPS coordinates to evaluate.
     @Transactional
     public OrderResponseDto createOrder(CreateOrderRequestDto dto, UUID restaurantId,
@@ -72,7 +83,7 @@ public class OrderService {
         return createOrder(dto, restaurantId, source, changedBy, LocationStatus.UNKNOWN, null);
     }
 
-    // Creates a new order (or merges into an existing open one for the same table), then broadcasts it to the kitchen.
+
     @Transactional
     public OrderResponseDto createOrder(CreateOrderRequestDto dto, UUID restaurantId,
                                         OrderSource source, String changedBy,
@@ -120,7 +131,12 @@ public class OrderService {
         recordStatusChange(saved, null, OrderStatus.OPEN, changedBy);
 
         // TODO: trigger initial KOT print here once PrinterService exists
-        orderBroadcastService.broadcastNewOrder(saved);
+        if (source == OrderSource.POS) {
+            // Staff placed this order directly — no approval gate, send straight to kitchen.
+            orderBroadcastService.broadcastNewOrder(saved);
+        }
+        // QR (guest) orders stay silent here — a waiter must approve via updateOrderStatus
+
 
         return orderMapper.toResponseDto(saved, false);
     }
@@ -201,7 +217,7 @@ public class OrderService {
         return mergeIntoExistingOrder(order, itemDtos, restaurantId, LocationStatus.UNKNOWN, null);
     }
 
-    // Appends new items to an existing order, recalculates its total, builds a separate addon KOT payload, and broadcasts just the new items.
+
     private OrderResponseDto mergeIntoExistingOrder(Order existingOrder,
                                                     List<OrderItemRequestDto> itemDtos,
                                                     UUID restaurantId,
@@ -228,15 +244,18 @@ public class OrderService {
         Order saved = orderRepository.save(existingOrder);
 
         // TODO: trigger addon KOT print here once PrinterService exists
-        orderBroadcastService.broadcastAddonOrder(saved, newItems);
+        if (saved.getStatus() != OrderStatus.OPEN) {
+            orderBroadcastService.broadcastAddonOrder(saved, newItems);
+        }
 
         return orderMapper.toResponseDto(saved, true);
     }
 
-    // Validates the requested status transition, applies it, frees the table if the order is now closed, and broadcasts the change.
+    // updateOrderStatus signature changes to accept the caller's role:
     @Transactional
     public OrderResponseDto updateOrderStatus(UUID orderId, UUID restaurantId,
-                                              OrderStatusUpdateRequestDto dto, String changedBy) {
+                                              OrderStatusUpdateRequestDto dto, String changedBy,
+                                              StaffRole currentRole) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
 
@@ -247,7 +266,6 @@ public class OrderService {
         OrderStatus fromStatus = order.getStatus();
         OrderStatus toStatus = dto.getStatus();
 
-        // Enforces valid order state transitions and mandates a reason when cancelling an order.
         if (!ALLOWED_TRANSITIONS.getOrDefault(fromStatus, Set.of()).contains(toStatus)) {
             throw new InvalidOrderRequestException(
                     "Cannot change order status from " + fromStatus + " to " + toStatus);
@@ -255,6 +273,20 @@ public class OrderService {
         if (toStatus == OrderStatus.CANCELLED &&
                 (dto.getCancellationReason() == null || dto.getCancellationReason().isBlank())) {
             throw new InvalidOrderRequestException("cancellationReason is required when cancelling an order");
+        }
+
+        boolean requiresApproval = toStatus == OrderStatus.CANCELLED
+                && (fromStatus == OrderStatus.PREPARING || fromStatus == OrderStatus.READY || fromStatus == OrderStatus.COMPLETED);
+
+        if (requiresApproval) {
+            if (!Boolean.TRUE.equals(dto.getStaffApproved())) {
+                throw new InvalidOrderRequestException(
+                        "Cancelling an order that's already " + fromStatus + " requires staff approval");
+            }
+            if (!APPROVAL_ROLES.contains(currentRole)) {
+                throw new InvalidOrderRequestException(
+                        "Only a authorized staff can approve cancelling an order that's already " + fromStatus);
+            }
         }
 
         order.setStatus(toStatus);
@@ -265,9 +297,16 @@ public class OrderService {
 
         Order saved = orderRepository.save(order);
 
-        orderBroadcastService.broadcastOrderStatusChange(saved, fromStatus, toStatus);
+        boolean isGuestOrderFirstApproval = fromStatus == OrderStatus.OPEN
+                && toStatus == OrderStatus.CONFIRMED
+                && saved.getSource() == OrderSource.QR;
 
-        // Notifies every station that had items on this order so they stop prepping a dead ticket.
+        if (isGuestOrderFirstApproval) {
+            orderBroadcastService.broadcastNewOrder(saved);
+        } else {
+            orderBroadcastService.broadcastOrderStatusChange(saved, fromStatus, toStatus);
+        }
+
         if (toStatus == OrderStatus.CANCELLED) {
             orderBroadcastService.broadcastOrderCancelledToStations(saved);
         }
@@ -289,9 +328,57 @@ public class OrderService {
 
         recordStatusChange(saved, fromStatus, toStatus, changedBy);
 
+
         // TODO: if printing on status change becomes needed later (e.g. re-print on READY), hook PrinterService here
 
         return orderMapper.toResponseDto(saved, false);
+    }
+
+    // updateItemStatus signature changes to accept the caller's role:
+    @Transactional
+    public OrderResponseDto updateItemStatus(UUID orderId, UUID itemId, UUID restaurantId,
+                                             OrderItemStatusUpdateRequestDto dto, String changedBy,
+                                             StaffRole currentRole) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+        if (!order.getRestaurant().getId().equals(restaurantId)) {
+            throw new InvalidOrderRequestException("Order does not belong to this restaurant");
+        }
+
+        OrderItem item = order.getItems().stream()
+                .filter(i -> i.getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Order item not found"));
+
+        KitchenStatus fromStatus = item.getKitchenStatus();
+        KitchenStatus toStatus = dto.getKitchenStatus();
+
+        if (!ITEM_TRANSITIONS.getOrDefault(fromStatus, Set.of()).contains(toStatus)) {
+            throw new InvalidOrderRequestException(
+                    "Cannot change item status from " + fromStatus + " to " + toStatus);
+        }
+
+        boolean requiresApproval = toStatus == KitchenStatus.CANCELLED
+                && (fromStatus == KitchenStatus.PREPARING || fromStatus == KitchenStatus.READY);
+
+        if (requiresApproval) {
+            if (!Boolean.TRUE.equals(dto.getStaffApproved())) {
+                throw new InvalidOrderRequestException(
+                        "Cancelling an item that's already " + fromStatus + " requires staff approval");
+            }
+            if (!APPROVAL_ROLES.contains(currentRole)) {
+                throw new InvalidOrderRequestException(
+                        "Only authorized staff can approve cancelling an item that's already " + fromStatus);
+            }
+        }
+
+        item.setKitchenStatus(toStatus);
+        orderRepository.save(order);
+
+        orderBroadcastService.broadcastItemStatusChange(item);
+
+        return orderMapper.toResponseDto(order, false);
     }
 
     // Fetches orders for a restaurant, optionally filtered by table and/or status.
