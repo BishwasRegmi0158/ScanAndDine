@@ -4,6 +4,7 @@ import com.codeWithBishwash.scan_and_dine.config.CustomUserDetails;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.reservation.CreateReservationRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.reservation.ReservationResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.table.TableLiveStatusDto;
 import com.codeWithBishwash.scan_and_dine.enums.reservation.ReservationSource;
 import com.codeWithBishwash.scan_and_dine.service.reservation.ReservationService;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -32,6 +34,15 @@ public class StaffReservationController {
                 restaurantId, dto, ReservationSource.STAFF, userDetails.getStaff());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponseDto.success("Reservation created and confirmed", response));
+    }
+
+
+    @GetMapping("/live-status")
+    public ResponseEntity<ApiResponseDto<List<TableLiveStatusDto>>> getLiveStatus(
+            @PathVariable UUID restaurantId) {
+
+        List<TableLiveStatusDto> response = reservationService.getLiveTableStatus(restaurantId);
+        return ResponseEntity.ok(ApiResponseDto.success("Live table status fetched successfully", response));
     }
 
     @PatchMapping("/{id}/approve")

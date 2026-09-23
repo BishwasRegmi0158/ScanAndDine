@@ -1,6 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.schedular;
 
 import com.codeWithBishwash.scan_and_dine.entity.reservation.Reservation;
+import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
 import com.codeWithBishwash.scan_and_dine.enums.reservation.ReservationStatus;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.TableStatus;
 import com.codeWithBishwash.scan_and_dine.repository.reservation.ReservationRepository;
@@ -36,12 +37,19 @@ public class ReservationScheduler {
         for (Reservation res : noShows) {
             res.setStatus(ReservationStatus.NO_SHOW);
 
+
             if (res.getTable() != null) {
-                res.getTable().setStatus(TableStatus.AVAILABLE);
-                tableRepository.save(res.getTable());
+                RestaurantTable table = res.getTable();
+                if (table.getStatus() != TableStatus.OCCUPIED) {
+                    table.setStatus(TableStatus.AVAILABLE);
+                    tableRepository.save(table);
+                } else {
+                    log.info("No-show reservation {} table {} is currently OCCUPIED by another party — leaving table status untouched",
+                            res.getId(), table.getTableNumber());
+                }
             }
 
-            log.info("Auto-cancelled no-show reservation {} (startTime {}), table {} freed",
+            log.info("Auto-cancelled no-show reservation {} (startTime {}), table {}",
                     res.getId(), res.getStartTime(),
                     res.getTable() != null ? res.getTable().getTableNumber() : "N/A");
         }

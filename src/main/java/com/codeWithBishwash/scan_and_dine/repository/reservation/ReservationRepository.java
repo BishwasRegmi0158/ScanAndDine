@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -26,4 +27,9 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     // Used by scheduler: reservations never seated, past the no-show grace period
     List<Reservation> findByStatusInAndStartTimeBefore(
             List<ReservationStatus> statuses, LocalDateTime cutoff);
+
+    // used by the live front-desk view (getLiveTableStatus): finds the soonest upcoming
+
+    Optional<Reservation> findFirstByTable_IdAndStatusInAndStartTimeBetweenOrderByStartTimeAsc(
+            UUID tableId, List<ReservationStatus> statuses, LocalDateTime from, LocalDateTime to);
 }

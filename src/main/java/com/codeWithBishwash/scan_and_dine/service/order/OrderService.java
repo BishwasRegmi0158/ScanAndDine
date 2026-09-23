@@ -29,6 +29,7 @@ import com.codeWithBishwash.scan_and_dine.utils.GeoDistanceCalculator;
 import com.codeWithBishwash.scan_and_dine.websocket.OrderBroadcastService;
 import com.codeWithBishwash.scan_and_dine.websocket.TableBroadcastService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +39,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class OrderService {
 
     private final OrderRepository orderRepository;
@@ -136,19 +138,37 @@ public class OrderService {
             throw new InvalidOrderRequestException("This table is not currently active");
         }
 
+        RestaurantSettings settings = restaurantSettingsRepository.findById(restaurantId).orElse(null);
+        boolean geofenceConfigured = settings != null
+                && settings.getLatitude() != null
+                && settings.getLongitude() != null;
+
         LocationStatus locationStatus = LocationStatus.UNKNOWN;
         Integer distanceMeters = null;
 
-        if (guestDto.getLatitude() != null && guestDto.getLongitude() != null) {
-            RestaurantSettings settings = restaurantSettingsRepository.findById(restaurantId).orElse(null);
+        if (geofenceConfigured) {
 
-            if (settings != null && settings.getLatitude() != null && settings.getLongitude() != null) {
-                distanceMeters = geoDistanceCalculator.distanceInMeters(
-                        settings.getLatitude(), settings.getLongitude(),
-                        guestDto.getLatitude(), guestDto.getLongitude());
+            if (guestDto.getLatitude() == null || guestDto.getLongitude() == null) {
+                log.warn("Guest order rejected for restaurant {}, table {}: geofencing configured but no location supplied",
+                        restaurantId, table.getId());
+                throw new InvalidOrderRequestException(
+                        "Location access is required to place an order here — please enable location and try again.");
+            }
 
-                int radius = settings.getGeofenceRadiusMeters() != null ? settings.getGeofenceRadiusMeters() : 150;
-                locationStatus = (distanceMeters <= radius) ? LocationStatus.INSIDE : LocationStatus.OUTSIDE;
+            distanceMeters = geoDistanceCalculator.distanceInMeters(
+                    settings.getLatitude(), settings.getLongitude(),
+                    guestDto.getLatitude(), guestDto.getLongitude());
+
+            int radius = settings.getGeofenceRadiusMeters() != null ? settings.getGeofenceRadiusMeters() : 150;
+            locationStatus = (distanceMeters <= radius) ? LocationStatus.INSIDE : LocationStatus.OUTSIDE;
+
+
+            if (locationStatus == LocationStatus.OUTSIDE) {
+                log.warn("Guest order rejected for restaurant {}, table {}: {}m away, outside {}m radius",
+                        restaurantId, table.getId(), distanceMeters, radius);
+                throw new InvalidOrderRequestException(
+                        "You appear to be too far from the restaurant to place this order. " +
+                                "Please make sure you're at the restaurant, or ask a staff member for help.");
             }
         }
 

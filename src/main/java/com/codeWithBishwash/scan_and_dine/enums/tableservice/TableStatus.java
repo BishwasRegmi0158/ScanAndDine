@@ -5,4 +5,5 @@ public enum TableStatus {
     OCCUPIED,
     RESERVED,
     NEEDS_CLEARING
+
 }
