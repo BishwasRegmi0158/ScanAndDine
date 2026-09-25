@@ -175,4 +175,14 @@ public class GlobalExceptionHandler {
         );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
+    @ExceptionHandler(FloorNotEmptyException.class)
+    public ResponseEntity<ExceptionResponseDto> handleFloorNotEmpty(FloorNotEmptyException ex, HttpServletRequest request) {
+
+        ExceptionResponseDto response = new ExceptionResponseDto(LocalDateTime.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(), request.getRequestURI(),
+                null);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
 }

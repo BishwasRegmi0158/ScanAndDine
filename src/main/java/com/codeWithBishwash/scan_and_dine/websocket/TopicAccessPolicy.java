@@ -14,7 +14,7 @@ public class TopicAccessPolicy {
             StaffRole.KITCHEN,      Set.of(),
             StaffRole.FINANCE,      Set.of("orders"),
             StaffRole.STORE_KEEPER, Set.of(),
-            StaffRole.VIEWER,       Set.of("tables", "orders", "guest-requests")
+            StaffRole.VIEWER,       Set.of()
     );
 
     private static final Set<StaffRole> STATION_ACCESS = Set.of(

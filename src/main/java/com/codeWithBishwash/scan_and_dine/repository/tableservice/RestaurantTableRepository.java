@@ -29,6 +29,9 @@ public interface RestaurantTableRepository extends JpaRepository<RestaurantTable
 
     boolean existsByRestaurantIdAndTableNumber(UUID restaurantId, String tableNumber);
 
+    // Used to block deactivating a floor that still has active tables on it
+    boolean existsByFloorIdAndIsActiveTrue(UUID floorId);
+
     // Used by assignZone — fetch-joins floor to avoid N+1 lazy loads when mapping to TableAssignmentResponseDto
     @Query("SELECT t FROM RestaurantTable t JOIN FETCH t.floor " +
             "WHERE t.restaurant.id = :restaurantId AND t.zone = :zone AND t.isActive = true")
