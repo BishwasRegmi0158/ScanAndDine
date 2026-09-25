@@ -3,6 +3,7 @@ package com.codeWithBishwash.scan_and_dine.entity.order;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
 import com.codeWithBishwash.scan_and_dine.enums.order.*;
+import com.codeWithBishwash.scan_and_dine.enums.payment.BillingStatus;
 import jakarta.persistence.*;
 import lombok.*;
 

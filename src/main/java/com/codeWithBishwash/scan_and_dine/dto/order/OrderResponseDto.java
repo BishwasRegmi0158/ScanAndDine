@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.dto.order;
 
-import com.codeWithBishwash.scan_and_dine.enums.order.BillingStatus;
+import com.codeWithBishwash.scan_and_dine.enums.payment.BillingStatus;
 import com.codeWithBishwash.scan_and_dine.enums.order.LocationStatus;
 import com.codeWithBishwash.scan_and_dine.enums.order.OrderSource;
 import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
