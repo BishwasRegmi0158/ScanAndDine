@@ -1,8 +1,8 @@
 package com.codeWithBishwash.scan_and_dine.mapper.restaurant;
 
 import com.codeWithBishwash.scan_and_dine.dto.auth.LoginResponseDto;
-import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantRequestDto;
-import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.restaurant.RegisterRestaurantRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.restaurant.RegisterRestaurantResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.StaffListItemDto;

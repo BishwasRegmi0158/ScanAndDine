@@ -7,9 +7,10 @@ import com.codeWithBishwash.scan_and_dine.dto.auth.*;
 import com.codeWithBishwash.scan_and_dine.dto.password.ForgotPasswordRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.password.ResetPasswordRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.password.ResetTokenInfoResponseDto;
-import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantRequestDto;
-import com.codeWithBishwash.scan_and_dine.dto.restaurent.RegisterRestaurantResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.restaurant.RegisterRestaurantRequestDto;
+import com.codeWithBishwash.scan_and_dine.dto.restaurant.RegisterRestaurantResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
+import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantSettings;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantStaff;
 import com.codeWithBishwash.scan_and_dine.entity.tenant.Tenant;
 import com.codeWithBishwash.scan_and_dine.entity.auth.VerificationToken;
@@ -21,6 +22,7 @@ import com.codeWithBishwash.scan_and_dine.exception.InvalidCredentialsException;
 import com.codeWithBishwash.scan_and_dine.mapper.restaurant.RestaurantMapper;
 import com.codeWithBishwash.scan_and_dine.mapper.restaurant.RestaurantStaffMapper;
 import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantRepository;
+import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantSettingsRepository;
 import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantStaffRepository;
 import com.codeWithBishwash.scan_and_dine.repository.tenant.TenantRepository;
 import com.codeWithBishwash.scan_and_dine.service.notification.EmailMessageFactoryService;
@@ -47,6 +49,7 @@ import java.util.List;
 public class AuthService {
 
     private final RestaurantRepository restaurantRepository;
+    private final RestaurantSettingsRepository restaurantSettingsRepository;
     private final RestaurantStaffRepository staffRepository;
     private final PasswordEncoder passwordEncoder;
     private final RestaurantMapper restaurantMapper;
@@ -71,6 +74,13 @@ public class AuthService {
 
         try {
             Restaurant restaurant = restaurantRepository.save(restaurantMapper.toEntity(request));
+
+            RestaurantSettings settings = RestaurantSettings.builder()
+                    .restaurant(restaurant)
+                    .latitude(request.getLatitude())
+                    .longitude(request.getLongitude())
+                    .build();
+            restaurantSettingsRepository.save(settings);
 
             String encodedPassword = passwordEncoder.encode(request.getPassword());
             RestaurantStaff owner = staffRepository.save(
@@ -195,7 +205,8 @@ public class AuthService {
                 .refreshToken(rotated.rawToken())
                 .build();
     }
-                  //Logout
+
+    //Logout
     public void logout(RefreshTokenRequestDto dto) {
         refreshTokenService.revokeToken(dto.getRefreshToken());
     }

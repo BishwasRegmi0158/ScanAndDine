@@ -46,24 +46,24 @@ public class RestaurantSettings {
     @Builder.Default
     private ThermalPaperSize thermalPaperSize = ThermalPaperSize.MM_80;
 
-    @Column(name = "latitude")
+    // No safe default exists for a physical location — required from registration onward.
+    @Column(nullable = false)
     private Double latitude;
 
-    @Column(name = "longitude")
+    @Column(nullable = false)
     private Double longitude;
 
     @Column(name = "geofence_radius_meters")
     @Builder.Default
     private Integer geofenceRadiusMeters = 150;
 
-    // --- Daily Operating Hours (Applies Everyday) ---
     @Column(name = "open_time", nullable = false)
     @Builder.Default
-    private LocalTime openTime = LocalTime.of(6, 0); // Default 6:00 AM
+    private LocalTime openTime = LocalTime.of(6, 0);
 
     @Column(name = "close_time", nullable = false)
     @Builder.Default
-    private LocalTime closeTime = LocalTime.of(22, 0); // Default 10:00 PM
+    private LocalTime closeTime = LocalTime.of(22, 0);
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

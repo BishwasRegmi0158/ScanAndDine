@@ -1,4 +1,4 @@
-package com.codeWithBishwash.scan_and_dine.dto.restaurent;
+package com.codeWithBishwash.scan_and_dine.dto.restaurant;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
