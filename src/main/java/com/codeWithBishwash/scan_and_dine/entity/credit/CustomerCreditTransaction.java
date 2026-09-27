@@ -27,8 +27,6 @@ public class CustomerCreditTransaction {
     @JoinColumn(name = "regular_customer_id", nullable = false)
     private RegularCustomer customer;
 
-    // The bill this charge came from. Null for a PAYMENT transaction that settles across
-    // the running balance rather than one specific bill.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "bill_id")
     private Bill bill;

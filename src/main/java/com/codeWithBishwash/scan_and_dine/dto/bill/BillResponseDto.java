@@ -7,6 +7,7 @@ import com.codeWithBishwash.scan_and_dine.enums.payment.PaymentStatus;
 import lombok.*;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -22,6 +23,7 @@ public class BillResponseDto {
     private String orderRef;
 
     private Long subtotal;
+    private Long serviceChargeAmount;
     private Long vatAmount;
     private DiscountType discountType;
     private Long discountValue;
@@ -30,7 +32,7 @@ public class BillResponseDto {
     private Long total;
     private Long paidAmount;
     private Long remainingAmount; // total - paidAmount, computed in the mapper
-    private Long changeDue; // only set in the response right after a cash payment; not a Bill column
+    private Long changeDue; // only set right after a cash payment; not a Bill column
 
     private PaymentMethod paymentMethod;
     private BillingStatus status;
@@ -38,6 +40,9 @@ public class BillResponseDto {
 
     private UUID regularCustomerId;
     private String regularCustomerName;
+
+    private List<BillItemResponseDto> items; // what was actually billed — always sums to subtotal
+    private List<VoidedItemResponseDto> voidedItems; // cancelled items, staff visibility only
 
     private Instant generatedAt;
     private Instant paidAt;

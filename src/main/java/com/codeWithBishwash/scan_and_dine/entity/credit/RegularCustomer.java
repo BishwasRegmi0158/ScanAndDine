@@ -33,8 +33,6 @@ public class RegularCustomer {
     @Column(nullable = false, length = 20)
     private String phone; // primary lookup key
 
-    // Running total the customer currently owes, in minor units. This is the single number
-    // staff need at a glance — updated only through CustomerCreditTransaction, never edited directly.
     @Column(name = "credit_balance", nullable = false)
     @Builder.Default
     private Long creditBalance = 0L;

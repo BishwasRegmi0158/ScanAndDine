@@ -13,9 +13,5 @@ public class CashPaymentRequestDto {
 
     @NotNull
     @Positive
-    private Long amountTendered; // what the customer physically handed over, minor units
-    // Service validates amountTendered >= bill.total (else "insufficient amount"),
-    // sets bill.paidAmount = bill.total (NOT amountTendered), and returns changeDue
-    // = amountTendered - bill.total in the response. changeDue is never persisted —
-    // it has no meaning once the cash drawer closes.
+    private Long amountTendered;
 }

@@ -19,9 +19,7 @@ public class ApplyDiscountRequestDto {
 
     @NotNull
     @Positive
-    private Long discountValue; // FLAT_AMOUNT: minor units. PERCENTAGE: e.g. 1000 = 10.00%
-    // Service resolves this to a currency amount (validated against subtotal+vat) and freezes
-    // it into bill.discountAmount — never trust a client-computed amount.
+    private Long discountValue;
 
     @NotBlank
     private String discountReason;

@@ -1,6 +1,5 @@
 package com.codeWithBishwash.scan_and_dine.entity.bill;
 
-
 import com.codeWithBishwash.scan_and_dine.entity.credit.RegularCustomer;
 import com.codeWithBishwash.scan_and_dine.entity.order.Order;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
@@ -12,6 +11,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -31,7 +32,8 @@ public class Bill {
     @JoinColumn(name = "restaurant_id", nullable = false)
     private Restaurant restaurant;
 
-    // One bill per order — order must be locked (no more addon-KOTs) once a bill exists for it
+    // One bill per order — order.billingStatus flips to GENERATED once this exists,
+    // preventing a second bill for the same order.
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "order_id", nullable = false, unique = true)
     private Order order;
@@ -39,9 +41,13 @@ public class Bill {
     @Column(name = "bill_number", nullable = false, unique = true, length = 30)
     private String billNumber;
 
-    // All money fields are integer minor units (paisa), matching the rest of the system
-    @Column(name = "subtotal", nullable = false)
+    // non-cancelled items — see BillService.generateBill.
+    @Column(nullable = false)
     private Long subtotal;
+
+    @Column(name = "service_charge_amount", nullable = false)
+    @Builder.Default
+    private Long serviceChargeAmount = 0L;
 
     @Column(name = "vat_amount", nullable = false)
     private Long vatAmount;
@@ -51,11 +57,11 @@ public class Bill {
     private DiscountType discountType; // what staff chose — FLAT_AMOUNT or PERCENTAGE
 
     @Column(name = "discount_value")
-    private Long discountValue; // raw entered number: either minor units, or a percentage as e.g. 1000 = 10.00%
+    private Long discountValue; // raw entered number: minor units, or percent*100 (1000 = 10.00%)
 
     @Column(name = "discount_amount", nullable = false)
     @Builder.Default
-    private Long discountAmount = 0L; // resolved currency amount, frozen at apply-time — always use THIS in math
+    private Long discountAmount = 0L; // resolved currency amount, frozen — always used in math
 
     @Column(name = "discount_reason", length = 200)
     private String discountReason;
@@ -63,8 +69,8 @@ public class Bill {
     @Column(name = "discount_applied_by_staff_id")
     private UUID discountAppliedByStaffId;
 
-    @Column(name = "total", nullable = false)
-    private Long total; // subtotal + vatAmount - discountAmount, frozen once GENERATED
+    @Column(nullable = false)
+    private Long total; // (subtotal - discountAmount + serviceChargeAmount) + vatAmount
 
     @Column(name = "paid_amount", nullable = false)
     @Builder.Default
@@ -82,12 +88,17 @@ public class Bill {
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false)
     @Builder.Default
-    private PaymentStatus paymentStatus = PaymentStatus.UNPAID; // has the money actually been collected?
+    private PaymentStatus paymentStatus = PaymentStatus.UNPAID; // has the money been collected?
 
     // Set only when paymentMethod == CREDIT
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "regular_customer_id")
     private RegularCustomer regularCustomer;
+
+    // Pure invoice snapshot — never contains a cancelled item
+    @OneToMany(mappedBy = "bill", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<BillItem> items = new ArrayList<>();
 
     @Column(name = "generated_by_staff_id")
     private UUID generatedByStaffId;
