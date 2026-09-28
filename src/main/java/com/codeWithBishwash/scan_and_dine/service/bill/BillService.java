@@ -13,6 +13,7 @@ import com.codeWithBishwash.scan_and_dine.entity.order.OrderItem;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantSettings;
 import com.codeWithBishwash.scan_and_dine.enums.order.KitchenStatus;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
 import com.codeWithBishwash.scan_and_dine.enums.payment.BillingStatus;
 import com.codeWithBishwash.scan_and_dine.enums.payment.DiscountType;
 import com.codeWithBishwash.scan_and_dine.enums.payment.PaymentMethod;
@@ -27,8 +28,10 @@ import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantReposi
 import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantSettingsRepository;
 import com.codeWithBishwash.scan_and_dine.service.credit.RegularCustomerService;
 import com.codeWithBishwash.scan_and_dine.service.document.ReferenceGeneratorService;
+import com.codeWithBishwash.scan_and_dine.service.order.OrderService;
 import com.codeWithBishwash.scan_and_dine.utils.SequentialNumberGenerator;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +42,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BillService {
 
     private final BillRepository billRepository;
@@ -50,10 +54,13 @@ public class BillService {
     private final SequentialNumberGenerator sequentialNumberGenerator;
     private final BillNumberCounterRepository billNumberCounterRepository;
     private final ReferenceGeneratorService referenceGeneratorService;
+    private final OrderService orderService;
 
     // 13% VAT — same rate used elsewhere in the system for order-level tax display
     private static final double VAT_RATE = 0.13;
 
+    // Generating a bill also completes the order in the same transaction, so a GENERATED bill
+    // only ever exists on a COMPLETED order. Billing is only allowed once the food is READY.
     @Transactional
     public BillResponseDto generateBill(CreateBillRequestDto dto, UUID restaurantId, UUID staffId) {
         Order order = orderRepository.findByIdForUpdate(dto.getOrderId())
@@ -64,6 +71,19 @@ public class BillService {
         }
         if (order.getBillingStatus() == BillingStatus.GENERATED) {
             throw new InvalidOrderRequestException("This order has already been billed");
+        }
+        if (order.getStatus() != OrderStatus.READY) {
+            log.warn("Bill rejected for order {}: order is {}, not READY", order.getId(), order.getStatus());
+            throw new InvalidOrderRequestException(
+                    "A bill can only be generated once the food is ready. This order is " + order.getStatus());
+        }
+        boolean hasUnfinishedItems = order.getItems().stream()
+                .anyMatch(i -> i.getKitchenStatus() == KitchenStatus.QUEUED
+                        || i.getKitchenStatus() == KitchenStatus.PREPARING);
+        if (hasUnfinishedItems) {
+            log.warn("Bill rejected for order {}: some items are not ready yet", order.getId());
+            throw new InvalidOrderRequestException(
+                    "Some items are not ready yet. Wait for the kitchen, or cancel them, before billing");
         }
         if (dto.getPaymentMethod() == PaymentMethod.CREDIT && dto.getRegularCustomerId() == null) {
             throw new InvalidOrderRequestException("regularCustomerId is required when paymentMethod is CREDIT");
@@ -118,6 +138,13 @@ public class BillService {
         order.setBillingStatus(BillingStatus.GENERATED);
         orderRepository.save(order);
 
+        // The bill exists, so the order is now finished: READY -> COMPLETED, table released.
+        // Same transaction: if this fails, the bill above is rolled back too.
+        orderService.completeOrderAfterBilling(order, staffId.toString());
+
+        log.info("Bill {} generated for order {} (restaurant {}): total={}, method={}, by staff {}",
+                saved.getBillNumber(), order.getId(), restaurantId, grandTotal, dto.getPaymentMethod(), staffId);
+
         // Credit resolves something at generation time — it pushes the frozen total onto
         if (dto.getPaymentMethod() == PaymentMethod.CREDIT) {
             RegularCustomer customer = regularCustomerService.chargeCredit(
@@ -140,6 +167,10 @@ public class BillService {
         }
 
         long discountAmount = resolveDiscountAmount(dto.getDiscountType(), dto.getDiscountValue(), bill.getSubtotal());
+        if (discountAmount > 0 && (dto.getDiscountReason() == null || dto.getDiscountReason().isBlank())) {
+            throw new InvalidOrderRequestException("discountReason is required when a discount is applied");
+        }
+
         long taxableBase = bill.getSubtotal() - discountAmount + bill.getServiceChargeAmount();
         long vatAmount = Math.round(taxableBase * VAT_RATE);
         long grandTotal = taxableBase + vatAmount;

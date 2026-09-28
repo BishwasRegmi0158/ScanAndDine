@@ -18,7 +18,7 @@ public class PublicServiceRequestController {
 
     private final TableServiceRequestService serviceRequestService;
 
-    // Guest taps "Call Waiter" / "Water" / "Bill" / etc. — no auth, tableId comes from the QR-resolved session.
+    // Guest taps "Call Waiter" / "Water" / "Bill" / etc. — no auth, tableId comes from the QR-resolved
     @PostMapping("/service-requests")
     public ResponseEntity<ApiResponseDto<ServiceRequestResponseDto>> createRequest(
             @PathVariable UUID restaurantId,

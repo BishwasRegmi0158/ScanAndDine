@@ -49,6 +49,9 @@ public class TableServiceRequest {
     @Column(name = "order_id")
     private UUID orderId;
 
+    @Column(name = "order_item_id")
+    private UUID orderItemId;
+
     @Column(name = "order_ref", length = 30)
     private String orderRef;
 

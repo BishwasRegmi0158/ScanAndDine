@@ -1,26 +1,37 @@
 package com.codeWithBishwash.scan_and_dine.service.restaurant;
 
-
 import com.codeWithBishwash.scan_and_dine.dto.TableService.ServiceRequestCreateDto;
 import com.codeWithBishwash.scan_and_dine.dto.TableService.ServiceRequestResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.TableService.ServiceRequestUpdateStatusDto;
+import com.codeWithBishwash.scan_and_dine.entity.bill.Bill;
+import com.codeWithBishwash.scan_and_dine.entity.order.Order;
+import com.codeWithBishwash.scan_and_dine.entity.order.OrderItem;
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
+import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantStaff;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.TableServiceRequest;
+import com.codeWithBishwash.scan_and_dine.enums.order.KitchenStatus;
+import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
+import com.codeWithBishwash.scan_and_dine.enums.payment.BillingStatus;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.ServiceRequestStatus;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.ServiceRequestType;
 import com.codeWithBishwash.scan_and_dine.exception.InvalidOrderRequestException;
 import com.codeWithBishwash.scan_and_dine.exception.ResourceNotFoundException;
 import com.codeWithBishwash.scan_and_dine.mapper.tableservice.TableServiceRequestMapper;
+import com.codeWithBishwash.scan_and_dine.repository.bill.BillRepository;
+import com.codeWithBishwash.scan_and_dine.repository.order.OrderRepository;
 import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantRepository;
+import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantStaffRepository;
 import com.codeWithBishwash.scan_and_dine.repository.tableservice.RestaurantTableRepository;
 import com.codeWithBishwash.scan_and_dine.repository.tableservice.TableServiceRequestRepository;
+import com.codeWithBishwash.scan_and_dine.service.order.OrderService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,9 +46,24 @@ public class TableServiceRequestService {
     private static final Set<ServiceRequestType> ORDER_LINKED_TYPES =
             Set.of(ServiceRequestType.BILL, ServiceRequestType.ITEM_CANCEL);
 
+    // A request is "open" until staff resolve it
+    private static final Set<ServiceRequestStatus> OPEN_STATUSES =
+            Set.of(ServiceRequestStatus.PENDING, ServiceRequestStatus.ACKNOWLEDGED);
+
+    // PENDING can jump straight to RESOLVED (e.g. water delivered), but nothing moves backwards.
+    private static final Map<ServiceRequestStatus, Set<ServiceRequestStatus>> ALLOWED_TRANSITIONS = Map.of(
+            ServiceRequestStatus.PENDING,      Set.of(ServiceRequestStatus.ACKNOWLEDGED, ServiceRequestStatus.RESOLVED),
+            ServiceRequestStatus.ACKNOWLEDGED, Set.of(ServiceRequestStatus.RESOLVED),
+            ServiceRequestStatus.RESOLVED,     Set.of()
+    );
+
     private final TableServiceRequestRepository requestRepository;
     private final RestaurantTableRepository restaurantTableRepository;
     private final RestaurantRepository restaurantRepository;
+    private final RestaurantStaffRepository staffRepository;
+    private final OrderRepository orderRepository;
+    private final BillRepository billRepository;
+    private final OrderService orderService;
     private final TableServiceRequestMapper mapper;
 
     // Guest-facing: creates a new request for a table (QR flow, no auth).
@@ -46,17 +72,17 @@ public class TableServiceRequestService {
         if (dto.getRequestType() == null) {
             throw new InvalidOrderRequestException("requestType is required");
         }
-        if (dto.getTableId() == null) {
-            throw new InvalidOrderRequestException("tableId is required");
+        if (dto.getQrToken() == null || dto.getQrToken().isBlank()) {
+            throw new InvalidOrderRequestException("qrToken is required");
         }
 
-        RestaurantTable table = restaurantTableRepository.findById(dto.getTableId())
+        // Unknown token, inactive table and a table from another restaurant all give the same
+        RestaurantTable table = restaurantTableRepository.findByQrToken(dto.getQrToken())
+                .filter(t -> Boolean.TRUE.equals(t.getIsActive()))
+                .filter(t -> t.getRestaurant().getId().equals(restaurantId))
                 .orElseThrow(() -> new ResourceNotFoundException("Table not found"));
-        if (!table.getRestaurant().getId().equals(restaurantId)) {
-            throw new InvalidOrderRequestException("Table does not belong to this restaurant");
-        }
 
-        validateOrderLinkedFields(dto.getRequestType(), dto.getOrderId(), dto.getOrderRef());
+        validateOrderLinkedFields(dto);
 
         if (SPAM_GUARDED_TYPES.contains(dto.getRequestType())
                 && requestRepository.existsByTable_IdAndRequestTypeAndStatus(
@@ -67,15 +93,54 @@ public class TableServiceRequestService {
 
         Restaurant restaurant = restaurantRepository.getReferenceById(restaurantId);
         TableServiceRequest request = mapper.toEntity(dto, restaurant, table);
-        TableServiceRequest saved = requestRepository.save(request);
 
+        if (ORDER_LINKED_TYPES.contains(dto.getRequestType())) {
+            Order order = loadGuestOrder(dto, restaurantId, table);
+
+            // Server-side values always win over anything the client sent.
+            request.setOrderId(order.getId());
+            request.setOrderRef(order.getOrderRef());
+
+            if (dto.getRequestType() == ServiceRequestType.BILL) {
+                if (requestRepository.existsByOrderIdAndRequestTypeAndStatusIn(
+                        order.getId(), ServiceRequestType.BILL, OPEN_STATUSES)) {
+                    throw new InvalidOrderRequestException("A bill request is already open for this order");
+                }
+            } else {
+                OrderItem item = order.getItems().stream()
+                        .filter(i -> i.getId().equals(dto.getOrderItemId()))
+                        .findFirst()
+                        .orElseThrow(() -> new ResourceNotFoundException("Order item not found on this order"));
+
+                if (item.getKitchenStatus() == KitchenStatus.CANCELLED) {
+                    throw new InvalidOrderRequestException("This item is already cancelled");
+                }
+                // Guests can only ask to cancel before cooking starts. After that, staff handle it.
+                if (item.getKitchenStatus() != KitchenStatus.QUEUED) {
+                    throw new InvalidOrderRequestException(
+                            "This item is already " + item.getKitchenStatus()
+                                    + " and can't be cancelled here, please ask a member of staff");
+                }
+                if (requestRepository.existsByOrderItemIdAndRequestTypeAndStatusIn(
+                        item.getId(), ServiceRequestType.ITEM_CANCEL, OPEN_STATUSES)) {
+                    throw new InvalidOrderRequestException("A cancel request is already open for this item");
+                }
+
+                request.setOrderItemId(item.getId());
+                request.setKotItemKey(item.getKotItemKey());
+                request.setItemName(item.getName());
+                request.setQty(item.getQty());
+            }
+        }
+
+        TableServiceRequest saved = requestRepository.save(request);
         return mapper.toResponseDto(saved);
     }
 
-    // Staff-facing: live queue of unresolved requests.
+    // Staff-facing: live queue of requests that still need action (PENDING and ACKNOWLEDGED).
     public List<ServiceRequestResponseDto> listPending(UUID restaurantId) {
         return requestRepository
-                .findByRestaurantIdAndStatusOrderByCreatedAtAsc(restaurantId, ServiceRequestStatus.PENDING)
+                .findByRestaurantIdAndStatusInOrderByCreatedAtAsc(restaurantId, OPEN_STATUSES)
                 .stream()
                 .map(mapper::toResponseDto)
                 .toList();
@@ -101,28 +166,98 @@ public class TableServiceRequestService {
         TableServiceRequest request = requestRepository.findByIdAndRestaurantId(requestId, restaurantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Service request not found"));
 
-        request.setStatus(dto.getStatus());
-        request.setHandledByStaffId(staffId);
+        ServiceRequestStatus from = request.getStatus();
+        ServiceRequestStatus to = dto.getStatus();
 
-        if (dto.getStatus() == ServiceRequestStatus.RESOLVED) {
+        if (!ALLOWED_TRANSITIONS.getOrDefault(from, Set.of()).contains(to)) {
+            throw new InvalidOrderRequestException("Cannot change request status from " + from + " to " + to);
+        }
+
+        if (to == ServiceRequestStatus.RESOLVED) {
+            if (request.getRequestType() == ServiceRequestType.ITEM_CANCEL) {
+                approveItemCancel(request, restaurantId, staffId);
+            } else if (request.getRequestType() == ServiceRequestType.BILL) {
+                attachBill(request);
+            }
             request.setResolvedAt(Instant.now());
         }
+
+        request.setStatus(to);
+        request.setHandledByStaffId(staffId);
 
         TableServiceRequest saved = requestRepository.save(request);
         return mapper.toResponseDto(saved);
     }
 
-    // BILL/ITEM_CANCEL need an order reference; the ambient types (water, waiter, etc.) must not carry one.
-    private void validateOrderLinkedFields(ServiceRequestType type, UUID orderId, String orderRef) {
+    // Cancels the item on the order
+    private void approveItemCancel(TableServiceRequest request, UUID restaurantId, UUID staffId) {
+        if (request.getOrderId() == null || request.getOrderItemId() == null) {
+            throw new InvalidOrderRequestException(
+                    "This request has no order item attached, so it can't be approved automatically");
+        }
+
+        RestaurantStaff staff = staffRepository.findByIdAndRestaurantId(staffId, restaurantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Staff member not found"));
+
+        Order order = orderRepository.findByIdForUpdate(request.getOrderId())
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+        OrderItem item = order.getItems().stream()
+                .filter(i -> i.getId().equals(request.getOrderItemId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Order item not found"));
+
+        // Staff already cancelled it directly: nothing left to do except close the request.
+        if (item.getKitchenStatus() == KitchenStatus.CANCELLED) {
+            return;
+        }
+
+        orderService.approveItemCancellation(order.getId(), item.getId(), restaurantId, staff.getRole());
+    }
+
+    private void attachBill(TableServiceRequest request) {
+        Bill bill = billRepository.findByOrderId(request.getOrderId())
+                .orElseThrow(() -> new InvalidOrderRequestException(
+                        "Generate the bill for this order before resolving this request"));
+        request.setBillNumber(bill.getBillNumber());
+    }
+
+    // Guests must prove the order is theirs
+    private Order loadGuestOrder(ServiceRequestCreateDto dto, UUID restaurantId, RestaurantTable table) {
+        Order order = orderRepository.findByIdForUpdate(dto.getOrderId())
+                .filter(o -> o.getRestaurant().getId().equals(restaurantId))
+                .filter(o -> o.getTable() != null && o.getTable().getId().equals(table.getId()))
+                .filter(o -> o.getOrderRef().equals(dto.getOrderRef()))
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found for this table"));
+
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new InvalidOrderRequestException("This order is already " + order.getStatus());
+        }
+        if (order.getBillingStatus() == BillingStatus.GENERATED) {
+            throw new InvalidOrderRequestException(
+                    "The bill for this order has already been generated, please ask a member of staff");
+        }
+        return order;
+    }
+
+    // BILL/ITEM_CANCEL need an order reference; ITEM_CANCEL also needs the item.
+    private void validateOrderLinkedFields(ServiceRequestCreateDto dto) {
+        ServiceRequestType type = dto.getRequestType();
         boolean isOrderLinked = ORDER_LINKED_TYPES.contains(type);
 
-        if (isOrderLinked && (orderId == null || orderRef == null || orderRef.isBlank())) {
+        if (isOrderLinked && (dto.getOrderId() == null || dto.getOrderRef() == null || dto.getOrderRef().isBlank())) {
             throw new InvalidOrderRequestException(
                     "orderId and orderRef are required for a " + type + " request");
         }
-        if (!isOrderLinked && (orderId != null || orderRef != null)) {
+        if (!isOrderLinked && (dto.getOrderId() != null || dto.getOrderRef() != null || dto.getOrderItemId() != null)) {
             throw new InvalidOrderRequestException(
-                    "orderId/orderRef must not be set for a " + type + " request");
+                    "orderId/orderRef/orderItemId must not be set for a " + type + " request");
+        }
+        if (type == ServiceRequestType.ITEM_CANCEL && dto.getOrderItemId() == null) {
+            throw new InvalidOrderRequestException("orderItemId is required for an ITEM_CANCEL request");
+        }
+        if (type == ServiceRequestType.BILL && dto.getOrderItemId() != null) {
+            throw new InvalidOrderRequestException("orderItemId must not be set for a BILL request");
         }
     }
 }
