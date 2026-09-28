@@ -127,6 +127,7 @@ public class OrderService {
         order.setDistanceFromRestaurantMeters(distanceFromRestaurantMeters);
 
         List<OrderItem> items = buildOrderItems(dto.getItems(), restaurantId, order, KotKind.NEW);
+        assignKotItemKeys(orderRef, order.getItems().size(), items);
         order.getItems().addAll(items);
         order.setTotal(calculateTotal(order.getItems()));
 
@@ -238,7 +239,6 @@ public class OrderService {
                                                     LocationStatus newLocationStatus,
                                                     Integer newDistanceMeters) {
 
-        // Safety net: a billed order is frozen. (Billing also completes the order, so a billed
         if (existingOrder.getBillingStatus() == BillingStatus.GENERATED) {
             log.warn("Items rejected for order {}: bill already generated", existingOrder.getId());
             throw new InvalidOrderRequestException(
@@ -256,6 +256,7 @@ public class OrderService {
         }
 
         List<OrderItem> newItems = buildOrderItems(itemDtos, restaurantId, existingOrder, KotKind.ADDON);
+        assignKotItemKeys(existingOrder.getOrderRef(), existingOrder.getItems().size(), newItems);
         existingOrder.getItems().addAll(newItems);
         existingOrder.setTotal(calculateTotal(existingOrder.getItems()));
 
@@ -299,6 +300,18 @@ public class OrderService {
         if (toStatus == OrderStatus.CANCELLED &&
                 (dto.getCancellationReason() == null || dto.getCancellationReason().isBlank())) {
             throw new InvalidOrderRequestException("cancellationReason is required when cancelling an order");
+        }
+
+        // An order is READY only when every item that is still on it (not cancelled) is READY.
+        if (toStatus == OrderStatus.READY) {
+            boolean hasUnfinishedItems = order.getItems().stream()
+                    .filter(i -> i.getKitchenStatus() != KitchenStatus.CANCELLED)
+                    .anyMatch(i -> i.getKitchenStatus() != KitchenStatus.READY);
+            if (hasUnfinishedItems) {
+                log.warn("Order {} READY rejected: some items are not ready yet (by {})", orderId, changedBy);
+                throw new InvalidOrderRequestException(
+                        "Every item must be READY (or cancelled) before the order can be marked READY");
+            }
         }
 
         // An order is completed only by generating its bill (see completeOrderAfterBilling),
@@ -385,7 +398,7 @@ public class OrderService {
         log.info("Order {} completed by billing (by {})", saved.getId(), changedBy);
     }
 
-    // Existing staff endpoint entry point. Behavior unchanged, now delegates to the shared core below.
+    // Staff endpoint entry point. Behavior unchanged, now delegates to the shared core below.
     @Transactional
     public OrderResponseDto updateItemStatus(UUID orderId, UUID itemId, UUID restaurantId,
                                              OrderItemStatusUpdateRequestDto dto, String changedBy,
@@ -396,7 +409,7 @@ public class OrderService {
                 dto.getKitchenStatus(), dto.getStaffApproved(), currentRole);
     }
 
-    // Called by TableServiceRequestService when staff approve a guest's ITEM_CANCEL request.
+    // The approval is the request being resolved, so staffApproved is implicitly true.
     @Transactional
     public OrderResponseDto approveItemCancellation(UUID orderId, UUID itemId, UUID restaurantId,
                                                     StaffRole currentRole) {
@@ -456,7 +469,8 @@ public class OrderService {
         }
 
         item.setKitchenStatus(toStatus);
-        order.setTotal(calculateTotal(order.getItems())); // keep the order total in step with cancellations
+
+        order.setTotal(calculateTotal(order.getItems()));
         orderRepository.save(order);
 
         log.info("Item {} on order {} changed {} -> {}; order total now {}",
@@ -600,12 +614,19 @@ public class OrderService {
         return extraTotal;
     }
 
-    // Sums the price of every non-cancelled item. A cancelled item stays on the order but never payable
     private Long calculateTotal(List<OrderItem> items) {
         return items.stream()
                 .filter(i -> i.getKitchenStatus() != KitchenStatus.CANCELLED)
                 .mapToLong(OrderItem::getPrice)
                 .sum();
+    }
+
+    // Gives each new item a short readable line label on the order's KOT ticket, e.g. "A-001-02"
+    private void assignKotItemKeys(String orderRef, int alreadyOnOrder, List<OrderItem> newItems) {
+        int line = alreadyOnOrder + 1;
+        for (OrderItem item : newItems) {
+            item.setKotItemKey(orderRef + "-" + String.format("%02d", line++));
+        }
     }
 
     // Writes an immutable audit row every time an order's status changes (including its very first OPEN entry).

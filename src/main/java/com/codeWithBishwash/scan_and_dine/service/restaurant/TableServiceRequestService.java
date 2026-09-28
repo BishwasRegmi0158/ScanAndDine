@@ -25,6 +25,7 @@ import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantStaffR
 import com.codeWithBishwash.scan_and_dine.repository.tableservice.RestaurantTableRepository;
 import com.codeWithBishwash.scan_and_dine.repository.tableservice.TableServiceRequestRepository;
 import com.codeWithBishwash.scan_and_dine.service.order.OrderService;
+import com.codeWithBishwash.scan_and_dine.websocket.GuestRequestBroadcastService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,6 +65,7 @@ public class TableServiceRequestService {
     private final OrderRepository orderRepository;
     private final BillRepository billRepository;
     private final OrderService orderService;
+    private final GuestRequestBroadcastService guestRequestBroadcastService;
     private final TableServiceRequestMapper mapper;
 
     // Guest-facing: creates a new request for a table (QR flow, no auth).
@@ -76,7 +78,7 @@ public class TableServiceRequestService {
             throw new InvalidOrderRequestException("qrToken is required");
         }
 
-        // Unknown token, inactive table and a table from another restaurant all give the same
+        // The table comes from the secret token on the table's QR code, never from an id the
         RestaurantTable table = restaurantTableRepository.findByQrToken(dto.getQrToken())
                 .filter(t -> Boolean.TRUE.equals(t.getIsActive()))
                 .filter(t -> t.getRestaurant().getId().equals(restaurantId))
@@ -115,11 +117,11 @@ public class TableServiceRequestService {
                 if (item.getKitchenStatus() == KitchenStatus.CANCELLED) {
                     throw new InvalidOrderRequestException("This item is already cancelled");
                 }
-                // Guests can only ask to cancel before cooking starts. After that, staff handle it.
+                // Guests can only ask before cooking starts. After that, staff decide.
                 if (item.getKitchenStatus() != KitchenStatus.QUEUED) {
                     throw new InvalidOrderRequestException(
                             "This item is already " + item.getKitchenStatus()
-                                    + " and can't be cancelled here, please ask a member of staff");
+                                    + " and can't be cancelled from the table, please ask a member of staff");
                 }
                 if (requestRepository.existsByOrderItemIdAndRequestTypeAndStatusIn(
                         item.getId(), ServiceRequestType.ITEM_CANCEL, OPEN_STATUSES)) {
@@ -134,7 +136,10 @@ public class TableServiceRequestService {
         }
 
         TableServiceRequest saved = requestRepository.save(request);
-        return mapper.toResponseDto(saved);
+        ServiceRequestResponseDto response = mapper.toResponseDto(saved);
+
+        guestRequestBroadcastService.broadcastCreated(restaurantId, response);
+        return response;
     }
 
     // Staff-facing: live queue of requests that still need action (PENDING and ACKNOWLEDGED).
@@ -186,10 +191,13 @@ public class TableServiceRequestService {
         request.setHandledByStaffId(staffId);
 
         TableServiceRequest saved = requestRepository.save(request);
-        return mapper.toResponseDto(saved);
+        ServiceRequestResponseDto response = mapper.toResponseDto(saved);
+
+        guestRequestBroadcastService.broadcastUpdated(restaurantId, response);
+        return response;
     }
 
-    // Cancels the item on the order
+    // Cancels the item on the order: it stays on the order flagged CANCELLED and is excluded
     private void approveItemCancel(TableServiceRequest request, UUID restaurantId, UUID staffId) {
         if (request.getOrderId() == null || request.getOrderItemId() == null) {
             throw new InvalidOrderRequestException(
@@ -222,7 +230,7 @@ public class TableServiceRequestService {
         request.setBillNumber(bill.getBillNumber());
     }
 
-    // Guests must prove the order is theirs
+    // Guests must prove the order is theirs: right restaurant, right table, matching orderRef.
     private Order loadGuestOrder(ServiceRequestCreateDto dto, UUID restaurantId, RestaurantTable table) {
         Order order = orderRepository.findByIdForUpdate(dto.getOrderId())
                 .filter(o -> o.getRestaurant().getId().equals(restaurantId))
@@ -241,6 +249,7 @@ public class TableServiceRequestService {
     }
 
     // BILL/ITEM_CANCEL need an order reference; ITEM_CANCEL also needs the item.
+    // The ambient types (water, waiter, etc.) must not carry any of them.
     private void validateOrderLinkedFields(ServiceRequestCreateDto dto) {
         ServiceRequestType type = dto.getRequestType();
         boolean isOrderLinked = ORDER_LINKED_TYPES.contains(type);
