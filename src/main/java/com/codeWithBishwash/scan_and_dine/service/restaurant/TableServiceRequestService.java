@@ -79,6 +79,8 @@ public class TableServiceRequestService {
         }
 
         // The table comes from the secret token on the table's QR code, never from an id the
+        // client typed in. Unknown token, inactive table and a table from another restaurant
+        // all give the same "not found", so nobody can probe which tokens exist.
         RestaurantTable table = restaurantTableRepository.findByQrToken(dto.getQrToken())
                 .filter(t -> Boolean.TRUE.equals(t.getIsActive()))
                 .filter(t -> t.getRestaurant().getId().equals(restaurantId))
@@ -95,6 +97,12 @@ public class TableServiceRequestService {
 
         Restaurant restaurant = restaurantRepository.getReferenceById(restaurantId);
         TableServiceRequest request = mapper.toEntity(dto, restaurant, table);
+
+        // Informational only, never blocks the request — see OrderService.evaluateGeofence.
+        OrderService.GeofenceResult geofence =
+                orderService.evaluateGeofence(restaurantId, dto.getLatitude(), dto.getLongitude());
+        request.setLocationStatus(geofence.status());
+        request.setDistanceFromRestaurantMeters(geofence.distanceMeters());
 
         if (ORDER_LINKED_TYPES.contains(dto.getRequestType())) {
             Order order = loadGuestOrder(dto, restaurantId, table);
@@ -143,6 +151,7 @@ public class TableServiceRequestService {
     }
 
     // Staff-facing: live queue of requests that still need action (PENDING and ACKNOWLEDGED).
+    // ACKNOWLEDGED must stay visible, otherwise staff can't find a request to resolve it.
     public List<ServiceRequestResponseDto> listPending(UUID restaurantId) {
         return requestRepository
                 .findByRestaurantIdAndStatusInOrderByCreatedAtAsc(restaurantId, OPEN_STATUSES)
@@ -161,6 +170,8 @@ public class TableServiceRequestService {
     }
 
     // Staff-facing: acknowledge or resolve a request.
+    // Resolving an ITEM_CANCEL request approves it: the item is cancelled on the order.
+    // Resolving a BILL request requires the bill to exist and stamps its number on the request.
     @Transactional
     public ServiceRequestResponseDto updateStatus(UUID restaurantId, UUID requestId,
                                                   ServiceRequestUpdateStatusDto dto, UUID staffId) {
@@ -198,6 +209,10 @@ public class TableServiceRequestService {
     }
 
     // Cancels the item on the order: it stays on the order flagged CANCELLED and is excluded
+    // from the bill. If the order is already billed or the item can't be cancelled, this
+    // throws and the whole transaction rolls back, leaving the request open.
+    // If the item started cooking after the guest asked, the staff member's approval here is
+    // the override, and OrderService applies its normal approval rules for that case.
     private void approveItemCancel(TableServiceRequest request, UUID restaurantId, UUID staffId) {
         if (request.getOrderId() == null || request.getOrderItemId() == null) {
             throw new InvalidOrderRequestException(
@@ -231,6 +246,9 @@ public class TableServiceRequestService {
     }
 
     // Guests must prove the order is theirs: right restaurant, right table, matching orderRef.
+    // Every mismatch returns the same "not found" so order IDs can't be probed.
+    // The order row is locked so a duplicate tap or a concurrent bill generation can't slip past
+    // the checks below.
     private Order loadGuestOrder(ServiceRequestCreateDto dto, UUID restaurantId, RestaurantTable table) {
         Order order = orderRepository.findByIdForUpdate(dto.getOrderId())
                 .filter(o -> o.getRestaurant().getId().equals(restaurantId))

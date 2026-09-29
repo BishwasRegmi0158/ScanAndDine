@@ -44,6 +44,24 @@ import java.util.stream.Collectors;
 @Slf4j
 public class OrderService {
 
+    // Fixed workflow rule: which OrderStatus values are legal to move to from each current status.
+    private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_TRANSITIONS = Map.of(
+            OrderStatus.OPEN, Set.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
+            OrderStatus.CONFIRMED, Set.of(OrderStatus.PREPARING, OrderStatus.CANCELLED),
+            OrderStatus.PREPARING, Set.of(OrderStatus.READY, OrderStatus.CANCELLED),
+            OrderStatus.READY, Set.of(OrderStatus.COMPLETED),
+            OrderStatus.COMPLETED, Set.of(),
+            OrderStatus.CANCELLED, Set.of()
+    );
+    private static final Map<KitchenStatus, Set<KitchenStatus>> ITEM_TRANSITIONS = Map.of(
+            KitchenStatus.QUEUED, Set.of(KitchenStatus.PREPARING, KitchenStatus.CANCELLED),
+            KitchenStatus.PREPARING, Set.of(KitchenStatus.READY, KitchenStatus.CANCELLED),
+            KitchenStatus.READY, Set.of(KitchenStatus.CANCELLED),
+            KitchenStatus.CANCELLED, Set.of()
+    );
+    // Roles allowed to override the staff-approval gate when cancelling something already in progress/done.
+    private static final Set<StaffRole> APPROVAL_ROLES = Set.of(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.WAITER,
+            StaffRole.KITCHEN);
     private final OrderRepository orderRepository;
     private final MenuItemRepository menuItemRepository;
     private final RestaurantRepository restaurantRepository;
@@ -56,26 +74,6 @@ public class OrderService {
     private final GeoDistanceCalculator geoDistanceCalculator;
     private final OrderBroadcastService orderBroadcastService;
     private final TableBroadcastService tableBroadcastService;
-
-    // Fixed workflow rule: which OrderStatus values are legal to move to from each current status.
-    private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_TRANSITIONS = Map.of(
-            OrderStatus.OPEN,       Set.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
-            OrderStatus.CONFIRMED,  Set.of(OrderStatus.PREPARING, OrderStatus.CANCELLED),
-            OrderStatus.PREPARING,  Set.of(OrderStatus.READY, OrderStatus.CANCELLED),
-            OrderStatus.READY,      Set.of(OrderStatus.COMPLETED),
-            OrderStatus.COMPLETED,  Set.of(),
-            OrderStatus.CANCELLED,  Set.of()
-    );
-
-    private static final Map<KitchenStatus, Set<KitchenStatus>> ITEM_TRANSITIONS = Map.of(
-            KitchenStatus.QUEUED,    Set.of(KitchenStatus.PREPARING, KitchenStatus.CANCELLED),
-            KitchenStatus.PREPARING, Set.of(KitchenStatus.READY, KitchenStatus.CANCELLED),
-            KitchenStatus.READY,     Set.of(KitchenStatus.CANCELLED),
-            KitchenStatus.CANCELLED, Set.of()
-    );
-    // Roles allowed to override the staff-approval gate when cancelling something already in progress/done.
-    private static final Set<StaffRole> APPROVAL_ROLES = Set.of(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.WAITER,
-            StaffRole.KITCHEN);
 
     // Convenience overload for staff POS orders that have no GPS coordinates to evaluate.
     @Transactional
@@ -165,10 +163,7 @@ public class OrderService {
             throw new InvalidOrderRequestException("This table is not currently active");
         }
 
-        RestaurantSettings settings = restaurantSettingsRepository.findById(restaurantId).orElse(null);
-        boolean geofenceConfigured = settings != null
-                && settings.getLatitude() != null
-                && settings.getLongitude() != null;
+        boolean geofenceConfigured = isGeofenceConfigured(restaurantId);
 
         LocationStatus locationStatus = LocationStatus.UNKNOWN;
         Integer distanceMeters = null;
@@ -182,17 +177,13 @@ public class OrderService {
                         "Location access is required to place an order here — please enable location and try again.");
             }
 
-            distanceMeters = geoDistanceCalculator.distanceInMeters(
-                    settings.getLatitude(), settings.getLongitude(),
-                    guestDto.getLatitude(), guestDto.getLongitude());
-
-            int radius = settings.getGeofenceRadiusMeters() != null ? settings.getGeofenceRadiusMeters() : 150;
-            locationStatus = (distanceMeters <= radius) ? LocationStatus.INSIDE : LocationStatus.OUTSIDE;
-
+            GeofenceResult geofence = evaluateGeofence(restaurantId, guestDto.getLatitude(), guestDto.getLongitude());
+            locationStatus = geofence.status();
+            distanceMeters = geofence.distanceMeters();
 
             if (locationStatus == LocationStatus.OUTSIDE) {
-                log.warn("Guest order rejected for restaurant {}, table {}: {}m away, outside {}m radius",
-                        restaurantId, table.getId(), distanceMeters, radius);
+                log.warn("Guest order rejected for restaurant {}, table {}: {}m away, outside geofence",
+                        restaurantId, table.getId(), distanceMeters);
                 throw new InvalidOrderRequestException(
                         "You appear to be too far from the restaurant to place this order. " +
                                 "Please make sure you're at the restaurant, or ask a staff member for help.");
@@ -239,6 +230,7 @@ public class OrderService {
                                                     LocationStatus newLocationStatus,
                                                     Integer newDistanceMeters) {
 
+        // Safety net: a billed order is frozen. (Billing also completes the order, so a billed
         if (existingOrder.getBillingStatus() == BillingStatus.GENERATED) {
             log.warn("Items rejected for order {}: bill already generated", existingOrder.getId());
             throw new InvalidOrderRequestException(
@@ -409,7 +401,7 @@ public class OrderService {
                 dto.getKitchenStatus(), dto.getStaffApproved(), currentRole);
     }
 
-    // The approval is the request being resolved, so staffApproved is implicitly true.
+    // Called by TableServiceRequestService when staff approve a guest's ITEM_CANCEL request.
     @Transactional
     public OrderResponseDto approveItemCancellation(UUID orderId, UUID itemId, UUID restaurantId,
                                                     StaffRole currentRole) {
@@ -469,7 +461,7 @@ public class OrderService {
         }
 
         item.setKitchenStatus(toStatus);
-
+        // Keep the order total in step with cancellations
         order.setTotal(calculateTotal(order.getItems()));
         orderRepository.save(order);
 
@@ -509,6 +501,34 @@ public class OrderService {
             tableBroadcastService.broadcastTableStatus(table);
             log.info("Table {} released to AVAILABLE after order {} finished", table.getId(), order.getId());
         }
+    }
+
+    // Whether this restaurant has a geofence pin + radius configured at all.
+    private boolean isGeofenceConfigured(UUID restaurantId) {
+        RestaurantSettings settings = restaurantSettingsRepository.findById(restaurantId).orElse(null);
+        return settings != null
+                && settings.getLatitude() != null
+                && settings.getLongitude() != null;
+    }
+
+    // Shared with TableServiceRequestService: works out whether a given point is within the
+    // restaurant's configured geofence
+    public GeofenceResult evaluateGeofence(UUID restaurantId, Double latitude, Double longitude) {
+        RestaurantSettings settings = restaurantSettingsRepository.findById(restaurantId).orElse(null);
+        boolean geofenceConfigured = settings != null
+                && settings.getLatitude() != null
+                && settings.getLongitude() != null;
+
+        if (!geofenceConfigured || latitude == null || longitude == null) {
+            return new GeofenceResult(LocationStatus.UNKNOWN, null);
+        }
+
+        int distanceMeters = geoDistanceCalculator.distanceInMeters(
+                settings.getLatitude(), settings.getLongitude(), latitude, longitude);
+        int radius = settings.getGeofenceRadiusMeters() != null ? settings.getGeofenceRadiusMeters() : 150;
+        LocationStatus status = (distanceMeters <= radius) ? LocationStatus.INSIDE : LocationStatus.OUTSIDE;
+
+        return new GeofenceResult(status, distanceMeters);
     }
 
     // Checks that DINE_IN orders have a table and DELIVERY orders have an address + phone before anything is persisted.
@@ -614,6 +634,7 @@ public class OrderService {
         return extraTotal;
     }
 
+    // Sums the price of every non-cancelled item to produce the order's total
     private Long calculateTotal(List<OrderItem> items) {
         return items.stream()
                 .filter(i -> i.getKitchenStatus() != KitchenStatus.CANCELLED)
@@ -621,7 +642,6 @@ public class OrderService {
                 .sum();
     }
 
-    // Gives each new item a short readable line label on the order's KOT ticket, e.g. "A-001-02"
     private void assignKotItemKeys(String orderRef, int alreadyOnOrder, List<OrderItem> newItems) {
         int line = alreadyOnOrder + 1;
         for (OrderItem item : newItems) {
@@ -671,5 +691,8 @@ public class OrderService {
 
         String existing = order.getPendingAddonKotPayload();
         return (existing == null || existing.isBlank()) ? summary : existing + "; " + summary;
+    }
+
+    public record GeofenceResult(LocationStatus status, Integer distanceMeters) {
     }
 }

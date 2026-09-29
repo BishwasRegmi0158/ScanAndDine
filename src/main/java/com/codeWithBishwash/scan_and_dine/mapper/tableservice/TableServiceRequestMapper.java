@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class TableServiceRequestMapper {
 
-    // Only copies what a guest is allowed to choose
     public TableServiceRequest toEntity(ServiceRequestCreateDto dto, Restaurant restaurant, RestaurantTable table) {
         return TableServiceRequest.builder()
                 .restaurant(restaurant)
@@ -30,6 +29,8 @@ public class TableServiceRequestMapper {
                 .requestType(request.getRequestType())
                 .note(request.getNote())
                 .status(request.getStatus())
+                .locationStatus(request.getLocationStatus())
+                .distanceFromRestaurantMeters(request.getDistanceFromRestaurantMeters())
                 .orderId(request.getOrderId())
                 .orderRef(request.getOrderRef())
                 .kotItemKey(request.getKotItemKey())

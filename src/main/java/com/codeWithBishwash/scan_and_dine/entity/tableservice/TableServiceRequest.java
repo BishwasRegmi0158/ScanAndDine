@@ -2,6 +2,7 @@ package com.codeWithBishwash.scan_and_dine.entity.tableservice;
 
 
 import com.codeWithBishwash.scan_and_dine.entity.restaurant.Restaurant;
+import com.codeWithBishwash.scan_and_dine.enums.order.LocationStatus;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.ServiceRequestStatus;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.ServiceRequestType;
 import jakarta.persistence.*;
@@ -44,7 +45,12 @@ public class TableServiceRequest {
     @Builder.Default
     private ServiceRequestStatus status = ServiceRequestStatus.PENDING; // PENDING, ACKNOWLEDGED, RESOLVED
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "location_status", length = 20)
+    private LocationStatus locationStatus;
 
+    @Column(name = "distance_from_restaurant_meters")
+    private Integer distanceFromRestaurantMeters;
 
     @Column(name = "order_id")
     private UUID orderId;

@@ -1,6 +1,7 @@
 package com.codeWithBishwash.scan_and_dine.dto.TableService;
 
 
+import com.codeWithBishwash.scan_and_dine.enums.order.LocationStatus;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.ServiceRequestStatus;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.ServiceRequestType;
 import lombok.Builder;
@@ -18,6 +19,8 @@ public class ServiceRequestResponseDto {
     private ServiceRequestType requestType;
     private String note;
     private ServiceRequestStatus status;
+    private LocationStatus locationStatus;
+    private Integer distanceFromRestaurantMeters;
 
     private UUID orderId;
     private String orderRef;
