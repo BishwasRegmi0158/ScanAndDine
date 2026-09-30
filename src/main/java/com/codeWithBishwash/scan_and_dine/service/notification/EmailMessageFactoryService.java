@@ -1,6 +1,6 @@
 package com.codeWithBishwash.scan_and_dine.service.notification;
 
-import com.codeWithBishwash.scan_and_dine.service.auth.TokenPolicy;
+import com.codeWithBishwash.scan_and_dine.utils.TokenPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

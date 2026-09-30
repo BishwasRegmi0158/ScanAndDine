@@ -11,6 +11,7 @@ import com.codeWithBishwash.scan_and_dine.entity.restaurant.RestaurantStaff;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.RestaurantTable;
 import com.codeWithBishwash.scan_and_dine.entity.tableservice.TableServiceRequest;
 import com.codeWithBishwash.scan_and_dine.enums.order.KitchenStatus;
+import com.codeWithBishwash.scan_and_dine.enums.order.LocationStatus;
 import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
 import com.codeWithBishwash.scan_and_dine.enums.payment.BillingStatus;
 import com.codeWithBishwash.scan_and_dine.enums.tableservice.ServiceRequestStatus;
@@ -53,9 +54,9 @@ public class TableServiceRequestService {
 
     // PENDING can jump straight to RESOLVED (e.g. water delivered), but nothing moves backwards.
     private static final Map<ServiceRequestStatus, Set<ServiceRequestStatus>> ALLOWED_TRANSITIONS = Map.of(
-            ServiceRequestStatus.PENDING,      Set.of(ServiceRequestStatus.ACKNOWLEDGED, ServiceRequestStatus.RESOLVED),
+            ServiceRequestStatus.PENDING, Set.of(ServiceRequestStatus.ACKNOWLEDGED, ServiceRequestStatus.RESOLVED),
             ServiceRequestStatus.ACKNOWLEDGED, Set.of(ServiceRequestStatus.RESOLVED),
-            ServiceRequestStatus.RESOLVED,     Set.of()
+            ServiceRequestStatus.RESOLVED, Set.of()
     );
 
     private final TableServiceRequestRepository requestRepository;
@@ -147,6 +148,9 @@ public class TableServiceRequestService {
         ServiceRequestResponseDto response = mapper.toResponseDto(saved);
 
         guestRequestBroadcastService.broadcastCreated(restaurantId, response);
+        if (saved.getLocationStatus() == LocationStatus.OUTSIDE) {
+            guestRequestBroadcastService.broadcastOffSite(restaurantId, response);
+        }
         return response;
     }
 

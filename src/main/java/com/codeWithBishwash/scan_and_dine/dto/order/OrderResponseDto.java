@@ -54,4 +54,5 @@ public class OrderResponseDto {
     private List<OrderItemResponseDto> items;
 
     private Boolean merged;
+    private String guestAccessToken;
 }

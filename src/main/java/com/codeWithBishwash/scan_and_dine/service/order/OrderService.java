@@ -74,6 +74,7 @@ public class OrderService {
     private final GeoDistanceCalculator geoDistanceCalculator;
     private final OrderBroadcastService orderBroadcastService;
     private final TableBroadcastService tableBroadcastService;
+    private GuestAccessService guestAccessService;
 
     // Convenience overload for staff POS orders that have no GPS coordinates to evaluate.
     @Transactional
@@ -197,7 +198,11 @@ public class OrderService {
                 .items(guestDto.getItems())
                 .build();
 
-        return createOrder(dto, restaurantId, OrderSource.QR, "GUEST", locationStatus, distanceMeters);
+        OrderResponseDto response =
+                createOrder(dto, restaurantId, OrderSource.QR, "GUEST", locationStatus, distanceMeters);
+        // Each phone gets its own token, for new orders AND add-on merges (same transaction).
+        response.setGuestAccessToken(guestAccessService.issueToken(response.getId()));
+        return response;
     }
 
     // Adds items to an already-active order (blocked if it's COMPLETED or CANCELLED), delegating to the merge logic.

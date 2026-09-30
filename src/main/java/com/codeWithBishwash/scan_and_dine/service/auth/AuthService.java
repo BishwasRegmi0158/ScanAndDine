@@ -28,6 +28,7 @@ import com.codeWithBishwash.scan_and_dine.repository.tenant.TenantRepository;
 import com.codeWithBishwash.scan_and_dine.service.notification.EmailMessageFactoryService;
 import com.codeWithBishwash.scan_and_dine.service.notification.EmailService;
 import com.codeWithBishwash.scan_and_dine.utils.JwtService;
+import com.codeWithBishwash.scan_and_dine.utils.TokenPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;

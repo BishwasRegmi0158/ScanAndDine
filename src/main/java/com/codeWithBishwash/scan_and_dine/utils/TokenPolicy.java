@@ -1,4 +1,4 @@
-package com.codeWithBishwash.scan_and_dine.service.auth;
+package com.codeWithBishwash.scan_and_dine.utils;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -15,4 +15,5 @@ public class TokenPolicy {
     private Duration inviteTtl = Duration.ofDays(7);
     private Duration passwordResetTtl = Duration.ofHours(1);
     private Duration refreshTtl = Duration.ofDays(7);
+    private Duration guestAccessTtl = Duration.ofHours(12); // guest's phone token after placing an order
 }

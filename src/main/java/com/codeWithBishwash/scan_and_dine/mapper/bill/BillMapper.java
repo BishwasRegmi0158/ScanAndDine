@@ -2,6 +2,7 @@ package com.codeWithBishwash.scan_and_dine.mapper.bill;
 
 import com.codeWithBishwash.scan_and_dine.dto.bill.BillItemResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.bill.BillResponseDto;
+import com.codeWithBishwash.scan_and_dine.dto.bill.GuestBillResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.bill.VoidedItemResponseDto;
 import com.codeWithBishwash.scan_and_dine.entity.bill.Bill;
 import com.codeWithBishwash.scan_and_dine.entity.bill.BillItem;
@@ -82,5 +83,22 @@ public class BillMapper {
                         .lineTotal(item.getPrice())
                         .build())
                 .collect(Collectors.toList());
+    }
+    // Guest-safe view: no voidedItems, no discount reason, no staff ids.
+    public GuestBillResponseDto toGuestResponseDto(Bill bill) {
+        return GuestBillResponseDto.builder()
+                .billNumber(bill.getBillNumber())
+                .orderRef(bill.getOrder().getOrderRef())
+                .items(toItemDtos(bill.getItems()))
+                .subtotal(bill.getSubtotal())
+                .serviceChargeAmount(bill.getServiceChargeAmount())
+                .discountAmount(bill.getDiscountAmount())
+                .vatAmount(bill.getVatAmount())
+                .total(bill.getTotal())
+                .paidAmount(bill.getPaidAmount())
+                .paymentStatus(bill.getPaymentStatus())
+                .generatedAt(bill.getGeneratedAt())
+                .paidAt(bill.getPaidAt())
+                .build();
     }
 }

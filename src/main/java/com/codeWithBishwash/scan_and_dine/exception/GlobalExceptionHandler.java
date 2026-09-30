@@ -185,4 +185,16 @@ public class GlobalExceptionHandler {
                 null);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
+
+    @ExceptionHandler(GuestAccessDeniedException.class)
+    public ResponseEntity<ExceptionResponseDto> handleGuestAccessDenied(GuestAccessDeniedException ex, HttpServletRequest request) {
+        ExceptionResponseDto response = new ExceptionResponseDto(LocalDateTime.now(), HttpStatus.UNAUTHORIZED.value(), HttpStatus.UNAUTHORIZED.getReasonPhrase(), ex.getMessage(), request.getRequestURI(), null);
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+    }
+
+    @ExceptionHandler(PaymentGatewayException.class)
+    public ResponseEntity<ExceptionResponseDto> handlePaymentGateway(PaymentGatewayException ex, HttpServletRequest request) {
+        ExceptionResponseDto response = new ExceptionResponseDto(LocalDateTime.now(), HttpStatus.BAD_GATEWAY.value(), HttpStatus.BAD_GATEWAY.getReasonPhrase(), ex.getMessage(), request.getRequestURI(), null);
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(response);
+    }
 }

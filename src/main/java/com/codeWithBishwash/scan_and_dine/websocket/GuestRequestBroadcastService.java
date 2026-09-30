@@ -17,7 +17,7 @@ public class GuestRequestBroadcastService {
 
     private final SimpMessagingTemplate messagingTemplate;
 
-    // event is "CREATED" or "UPDATED"; request is the full request as staff see it in the queue.
+    // event is "CREATED", "UPDATED", or "OFF_SITE"; request is the full request as staff see it in the queue.
     public record GuestRequestEvent(String event, ServiceRequestResponseDto request) {}
 
     public void broadcastCreated(UUID restaurantId, ServiceRequestResponseDto request) {
@@ -26,6 +26,10 @@ public class GuestRequestBroadcastService {
 
     public void broadcastUpdated(UUID restaurantId, ServiceRequestResponseDto request) {
         send(restaurantId, new GuestRequestEvent("UPDATED", request));
+    }
+
+    public void broadcastOffSite(UUID restaurantId, ServiceRequestResponseDto request) {
+        send(restaurantId, new GuestRequestEvent("OFF_SITE", request));
     }
 
     // Sends only after the database transaction commits, so staff never get an event for a row

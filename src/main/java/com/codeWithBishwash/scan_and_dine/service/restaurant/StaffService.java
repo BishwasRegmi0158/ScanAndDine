@@ -17,7 +17,7 @@ import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantReposi
 import com.codeWithBishwash.scan_and_dine.repository.restaurant.RestaurantStaffRepository;
 import com.codeWithBishwash.scan_and_dine.service.notification.EmailMessageFactoryService;
 import com.codeWithBishwash.scan_and_dine.service.notification.EmailService;
-import com.codeWithBishwash.scan_and_dine.service.auth.TokenPolicy;
+import com.codeWithBishwash.scan_and_dine.utils.TokenPolicy;
 import com.codeWithBishwash.scan_and_dine.service.auth.VerificationTokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
