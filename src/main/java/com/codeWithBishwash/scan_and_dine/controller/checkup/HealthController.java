@@ -17,27 +17,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class HealthController {
 
-    private final DataSource dataSource;
-
-    @GetMapping("/health")
-    public ResponseEntity<Map<String, Object>> health() {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", Instant.now());
-
-        boolean dbUp = isDatabaseUp();
-        body.put("status", dbUp ? "UP" : "DEGRADED");
-        body.put("database", dbUp ? "UP" : "DOWN");
-
-        return dbUp
-                ? ResponseEntity.ok(body)
-                : ResponseEntity.status(503).body(body);
-    }
-
-    private boolean isDatabaseUp() {
-        try (Connection connection = dataSource.getConnection()) {
-            return connection.isValid(3); // 3-second timeout
-        } catch (Exception e) {
-            return false;
-        }
+    @GetMapping("/ping")
+    public ResponseEntity<Map<String, String>> ping() {
+        return ResponseEntity.ok(Map.of("status", "UP"));
     }
 }

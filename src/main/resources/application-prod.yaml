@@ -1,0 +1,45 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      max-lifetime: 240000
+      connection-timeout: 20000
+  data:
+    redis:
+      url: ${REDIS_URL}
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: native
+
+jwt:
+  secret: ${JWT_SECRET}
+
+
+app:
+  frontend-url: ${FRONTEND_URL}
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    full-name: ${BOOTSTRAP_ADMIN_NAME:Super Admin}
+
+  khalti:
+    base-url: ${KHALTI_BASE_URL:https://dev.khalti.com/api/v2}
+    secret-key: ${KHALTI_SECRET_KEY}
+    return-url: ${PUBLIC_API_URL}/api/public/payments/khalti/return
+    website-url: ${PUBLIC_API_URL}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

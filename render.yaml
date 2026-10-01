@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: scan-and-dine-api
+    runtime: docker
+    region: singapore
+    plan: starter
+    healthCheckPath: /api/public/ping
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: TZ
+        value: Asia/Kathmandu
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: scan-and-dine-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        value: https://scananddine.com
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: KHALTI_SECRET_KEY
+        sync: false
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_ADMIN_NAME
+        value: Super Admin
+
+
+  - type: keyvalue
+    name: scan-and-dine-redis
+    region: singapore
+    plan: free
+    ipAllowList: []

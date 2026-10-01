@@ -2,7 +2,7 @@ spring:
   application:
     name: scan-and-dine
   profiles:
-    active: local
+    active: local   # Render overrides this with SPRING_PROFILES_ACTIVE=prod
 
   jpa:
     hibernate:
@@ -12,5 +12,77 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+rate-limit:
+  endpoints:
+    login:
+      max-attempts-per-ip: 20
+      max-attempts-per-account: 5
+      window-minutes: 15
+    forgot-password:
+      max-attempts-per-ip: 10
+      max-attempts-per-account: 3
+      window-minutes: 60
+    reset-password-validate:
+      max-attempts-per-ip: 20
+      max-attempts-per-account: 20
+      window-minutes: 15
+    reset-password:
+      max-attempts-per-ip: 10
+      max-attempts-per-account: 10
+      window-minutes: 15
+    invite-validate:
+      max-attempts-per-ip: 20
+      max-attempts-per-account: 20
+      window-minutes: 15
+    accept-invite:
+      max-attempts-per-ip: 10
+      max-attempts-per-account: 10
+      window-minutes: 15
+    guest-bill:
+      max-attempts-per-ip: 300
+      max-attempts-per-account: 0
+      window-minutes: 1
+    guest-khalti-initiate:
+      max-attempts-per-ip: 60
+      max-attempts-per-account: 0
+      window-minutes: 1
+    guest-khalti-status:
+      max-attempts-per-ip: 600
+      max-attempts-per-account: 0
+      window-minutes: 1
+    khalti-return:
+      max-attempts-per-ip: 120
+      max-attempts-per-account: 0
+      window-minutes: 1
+
+jwt:
+  expiration-ms: 600000
+
 app:
   frontend-url: https://scananddine.com
+  qr:
+    resolve-base-url: /api/public/tables/qr
+  trial:
+    duration-days: 14
+    plan-name: Trial
+  token:
+    invite-ttl: 1d
+    password-reset-ttl: 1h
+    refresh-ttl: 7d
+    guest-access-ttl: 12h
+  impersonation:
+    expiration-minutes: 15
+  invoice:
+    due-days: 7
+  khalti:
+    base-url: https://dev.khalti.com/api/v2
