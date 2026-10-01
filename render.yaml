@@ -3,7 +3,7 @@ services:
     name: scan-and-dine-api
     runtime: docker
     region: singapore
-    plan: starter
+    plan: free
     healthCheckPath: /api/public/ping
     envVars:
       - key: SPRING_PROFILES_ACTIVE
