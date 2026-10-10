@@ -6,13 +6,14 @@ import com.codeWithBishwash.scan_and_dine.dto.restaurant.RestaurantSettingsRespo
 import com.codeWithBishwash.scan_and_dine.dto.restaurant.UpdateRestaurantLocationRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.restaurant.UpdateRestaurantSettingsRequestDto;
 import com.codeWithBishwash.scan_and_dine.service.restaurant.RestaurantSettingsService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
+@Tag(name = "02 Restaurant Setup")
 @RestController
 @RequestMapping("/api/restaurant-settings")
 @RequiredArgsConstructor

@@ -4,13 +4,14 @@ import com.codeWithBishwash.scan_and_dine.dto.TableService.ServiceRequestCreateD
 import com.codeWithBishwash.scan_and_dine.dto.TableService.ServiceRequestResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.service.restaurant.TableServiceRequestService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
-
+@Tag(name = "05 Guest Experience")
 @RestController
 @RequestMapping("/api/public/restaurants/{restaurantId}")
 @RequiredArgsConstructor

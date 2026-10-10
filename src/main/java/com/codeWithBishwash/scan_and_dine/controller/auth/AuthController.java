@@ -10,12 +10,13 @@ import com.codeWithBishwash.scan_and_dine.dto.restaurant.RegisterRestaurantReque
 import com.codeWithBishwash.scan_and_dine.dto.restaurant.RegisterRestaurantResponseDto;
 import com.codeWithBishwash.scan_and_dine.enums.auth.RateLimitKeyType;
 import com.codeWithBishwash.scan_and_dine.service.auth.AuthService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
+@Tag(name = "01 Authentication")
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor

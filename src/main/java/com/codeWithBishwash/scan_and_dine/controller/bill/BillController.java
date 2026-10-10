@@ -7,6 +7,7 @@ import com.codeWithBishwash.scan_and_dine.dto.bill.CashPaymentRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.bill.CreateBillRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.service.bill.BillService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
-
+@Tag(name = "07 Billing and Payments")
 @RestController
 @RequestMapping("/api/bills")
 @RequiredArgsConstructor

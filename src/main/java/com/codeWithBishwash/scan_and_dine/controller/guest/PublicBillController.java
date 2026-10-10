@@ -8,12 +8,13 @@ import com.codeWithBishwash.scan_and_dine.dto.payment.KhaltiPaymentStatusRespons
 import com.codeWithBishwash.scan_and_dine.enums.auth.RateLimitKeyType;
 import com.codeWithBishwash.scan_and_dine.service.bill.GuestBillService;
 import com.codeWithBishwash.scan_and_dine.service.payment.KhaltiPaymentService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
-
+@Tag(name = "07 Billing and Payments")
 // The guest proves "this phone made this order" with the X-Guest-Token header (never in the URL: URLs get logged).
 @RestController
 @RequestMapping("/api/public/restaurants/{restaurantId}/bill")

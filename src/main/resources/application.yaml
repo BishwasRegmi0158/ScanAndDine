@@ -72,6 +72,8 @@ jwt:
   expiration-ms: 600000
 springdoc:
   paths-to-exclude: /api/admin/**
+  swagger-ui:
+    tags-sorter: alpha
 
 app:
   frontend-url: https://scananddine.com

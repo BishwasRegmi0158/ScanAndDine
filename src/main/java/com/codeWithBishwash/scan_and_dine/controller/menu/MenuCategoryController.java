@@ -5,6 +5,7 @@ import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuCategoryRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.menu.MenuCategoryResponseDto;
 import com.codeWithBishwash.scan_and_dine.service.menu.MenuCategoryService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-
+@Tag(name = "03 Menu")
 @RestController
 @RequiredArgsConstructor
 public class MenuCategoryController {

@@ -6,6 +6,7 @@ import com.codeWithBishwash.scan_and_dine.dto.credit.RegisterRegularCustomerRequ
 import com.codeWithBishwash.scan_and_dine.dto.credit.RegularCustomerResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.credit.SettleCreditRequestDto;
 import com.codeWithBishwash.scan_and_dine.service.credit.RegularCustomerService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +15,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
-
+@Tag(name = "07 Billing and Payments")
 @RestController
 @RequestMapping("/api/regular-customers")
 @RequiredArgsConstructor

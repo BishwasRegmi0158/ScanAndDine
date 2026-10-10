@@ -7,6 +7,7 @@ import com.codeWithBishwash.scan_and_dine.dto.reservation.ReservationResponseDto
 import com.codeWithBishwash.scan_and_dine.dto.table.TableLiveStatusDto;
 import com.codeWithBishwash.scan_and_dine.enums.reservation.ReservationSource;
 import com.codeWithBishwash.scan_and_dine.service.reservation.ReservationService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-
+@Tag(name = "06 Reservation")
 @RestController
 @RequestMapping("/api/staff/restaurants/{restaurantId}/reservations")
 @RequiredArgsConstructor

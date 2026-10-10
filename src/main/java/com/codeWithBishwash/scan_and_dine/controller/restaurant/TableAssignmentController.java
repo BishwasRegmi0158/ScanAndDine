@@ -6,6 +6,7 @@ import com.codeWithBishwash.scan_and_dine.dto.table.AssignTableRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.table.AssignZoneRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.table.TableAssignmentResponseDto;
 import com.codeWithBishwash.scan_and_dine.service.restaurant.TableAssignmentService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-
+@Tag(name = "02 Restaurant Setup")
 @RestController
 @RequestMapping("/api/table-assignments")
 @RequiredArgsConstructor

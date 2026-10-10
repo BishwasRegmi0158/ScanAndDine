@@ -6,6 +6,7 @@ import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffRequestDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.InviteStaffResponseDto;
 import com.codeWithBishwash.scan_and_dine.dto.staff.StaffListItemDto;
 import com.codeWithBishwash.scan_and_dine.service.restaurant.StaffService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-
+@Tag(name = "02 Restaurant Setup")
 @RestController
 @RequestMapping("/api/staff")
 @RequiredArgsConstructor

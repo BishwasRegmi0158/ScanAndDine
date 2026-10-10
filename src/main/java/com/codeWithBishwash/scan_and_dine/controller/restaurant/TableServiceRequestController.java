@@ -5,6 +5,7 @@ import com.codeWithBishwash.scan_and_dine.dto.TableService.ServiceRequestRespons
 import com.codeWithBishwash.scan_and_dine.dto.TableService.ServiceRequestUpdateStatusDto;
 import com.codeWithBishwash.scan_and_dine.dto.common.ApiResponseDto;
 import com.codeWithBishwash.scan_and_dine.service.restaurant.TableServiceRequestService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -12,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-
+@Tag(name = "05 Guest Experience")
 @RestController
 @RequestMapping("/api/service-requests")
 @RequiredArgsConstructor

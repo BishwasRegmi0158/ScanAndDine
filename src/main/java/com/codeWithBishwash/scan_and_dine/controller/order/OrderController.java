@@ -6,6 +6,7 @@ import com.codeWithBishwash.scan_and_dine.dto.order.*;
 import com.codeWithBishwash.scan_and_dine.enums.order.OrderSource;
 import com.codeWithBishwash.scan_and_dine.enums.order.OrderStatus;
 import com.codeWithBishwash.scan_and_dine.service.order.OrderService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-
+@Tag(name = "04 Orders and Kitchen")
 @RestController
 @RequestMapping("/api/orders")
 @RequiredArgsConstructor
