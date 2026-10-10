@@ -70,6 +70,8 @@ rate-limit:
 
 jwt:
   expiration-ms: 600000
+springdoc:
+  paths-to-exclude: /api/admin/**
 
 app:
   frontend-url: https://scananddine.com

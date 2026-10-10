@@ -47,6 +47,12 @@ services:
       - key: BOOTSTRAP_ADMIN_NAME
         value: Super Admin
 
+     
+      - key: SPRINGDOC_API_DOCS_ENABLED
+        value: "true"
+      - key: SPRINGDOC_SWAGGER_UI_ENABLED
+        value: "true"
+
 
   - type: keyvalue
     name: scan-and-dine-redis
